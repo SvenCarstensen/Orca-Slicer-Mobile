@@ -11,7 +11,8 @@ class ToolpathView extends StatefulWidget {
 }
 
 class _ToolpathViewState extends State<ToolpathView> {
-  bool travel = false, allLayers = false;
+  bool travel = false, allLayers = false, spatial = false;
+  double yaw = .55, pitch = .65;
   String colorMode = 'Linientyp';
   final transform = TransformationController();
   @override
@@ -63,6 +64,11 @@ class _ToolpathViewState extends State<ToolpathView> {
                 onChanged: (v) => setState(() => colorMode = v!),
               ),
               FilterChip(
+                label: const Text('3D'),
+                selected: spatial,
+                onSelected: (v) => setState(() => spatial = v),
+              ),
+              FilterChip(
                 label: const Text('Fahrwege'),
                 selected: travel,
                 onSelected: (v) => setState(() => travel = v),
@@ -87,6 +93,16 @@ class _ToolpathViewState extends State<ToolpathView> {
                 child: LayoutBuilder(
                   builder: (_, constraints) => InteractiveViewer(
                     transformationController: transform,
+                    panEnabled: !spatial,
+                    onInteractionUpdate: (details) {
+                      if (spatial && details.pointerCount == 1) {
+                        setState(() {
+                          yaw += details.focalPointDelta.dx * .008;
+                          pitch = (pitch + details.focalPointDelta.dy * .008)
+                              .clamp(.05, 1.55);
+                        });
+                      }
+                    },
                     minScale: .5,
                     maxScale: 12,
                     child: CustomPaint(
@@ -99,6 +115,9 @@ class _ToolpathViewState extends State<ToolpathView> {
                         travel,
                         allLayers,
                         colorMode,
+                        spatial,
+                        yaw,
+                        pitch,
                       ),
                     ),
                   ),
@@ -137,7 +156,11 @@ class _ToolpathViewState extends State<ToolpathView> {
               Text('Schicht ${layer + 1} / ${p.layers.length}'),
               Text('Z = ${p.layers[layer].z.toStringAsFixed(2)} mm'),
               Text('${p.segments} Bewegungssegmente'),
-              const Text('Draufsicht · Pinch zum Zoomen'),
+              Text(
+                spatial
+                    ? '3D · Ziehen zum Drehen, Pinch zum Zoomen'
+                    : 'Draufsicht · Pinch zum Zoomen',
+              ),
             ],
           ),
         ),
@@ -150,7 +173,8 @@ class _Paths extends CustomPainter {
   final Toolpath path;
   final int layer;
   final double width, depth;
-  final bool travel, all;
+  final bool travel, all, spatial;
+  final double yaw, pitch;
   final String mode;
   _Paths(
     this.path,
@@ -160,6 +184,9 @@ class _Paths extends CustomPainter {
     this.travel,
     this.all,
     this.mode,
+    this.spatial,
+    this.yaw,
+    this.pitch,
   );
   static const colors = [
     Color(0xfff4a340),
@@ -178,12 +205,29 @@ class _Paths extends CustomPainter {
           (size.width - width * s) / 2,
           (size.height - depth * s) / 2,
         );
-    canvas.drawRect(
-      offset & Size(width * s, depth * s),
-      Paint()..color = const Color(0xff35363b),
-    );
-    Offset project(double x, double y) =>
-        Offset(offset.dx + x * s, offset.dy + (depth - y) * s);
+    Offset project(double x, double y, [double z = 0]) {
+      if (!spatial) {
+        return Offset(offset.dx + x * s, offset.dy + (depth - y) * s);
+      }
+      final a = x - width / 2,
+          b = y - depth / 2,
+          rx = a * math.cos(yaw) - b * math.sin(yaw),
+          ry = a * math.sin(yaw) + b * math.cos(yaw);
+      return Offset(
+        size.width / 2 + rx * s * .8,
+        size.height * .6 -
+            (ry * math.sin(pitch) + z * math.cos(pitch)) * s * .8,
+      );
+    }
+
+    final bed = Path()
+      ..addPolygon([
+        project(0, 0),
+        project(width, 0),
+        project(width, depth),
+        project(0, depth),
+      ], true);
+    canvas.drawPath(bed, Paint()..color = const Color(0xff35363b));
     final grid = Paint()
       ..color = const Color(0xff48494f)
       ..strokeWidth = .5;
@@ -209,8 +253,8 @@ class _Paths extends CustomPainter {
               ).toColor()
             : colors[v[7].toInt() % colors.length];
         canvas.drawLine(
-          project(v[0], v[1]),
-          project(v[3], v[4]),
+          project(v[0], v[1], v[2]),
+          project(v[3], v[4], v[5]),
           Paint()
             ..color = i == layer ? color : color.withValues(alpha: .28)
             ..strokeWidth = math.max(.65, v[6] * s)
@@ -222,6 +266,9 @@ class _Paths extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _Paths old) =>
+      old.spatial != spatial ||
+      old.yaw != yaw ||
+      old.pitch != pitch ||
       old.path != path ||
       old.layer != layer ||
       old.travel != travel ||

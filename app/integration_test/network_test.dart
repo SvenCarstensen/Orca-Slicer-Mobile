@@ -239,6 +239,15 @@ void main() {
           73,
         );
         await api.call({'operation': 'command', 'command': 'pause'});
+        for (final control in <Map<String, Object?>>[
+          {'action': 'light', 'enabled': true},
+          {'action': 'speed', 'value': 2},
+          {'action': 'temperature', 'heater': 'bed', 'value': 50},
+          {'action': 'fan', 'index': 1, 'value': 50},
+          {'action': 'calibration', 'option': 6},
+        ]) {
+          await api.call({'operation': 'control', ...control});
+        }
         final file = File('${dir.path}/fixture.gcode.3mf');
         final bytes = List<int>.generate(10000, (i) => i % 256);
         await file.writeAsBytes(bytes);
@@ -268,6 +277,34 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 200));
         expect(
           printer.commands.any((p) => p['print']?['command'] == 'pause'),
+          true,
+        );
+        expect(
+          printer.commands.any((p) => p['system']?['command'] == 'ledctrl'),
+          true,
+        );
+        expect(
+          printer.commands.any((p) => p['print']?['param'] == 'M140 S50\n'),
+          true,
+        );
+        expect(
+          printer.commands.any((p) => p['print']?['param'] == 'M106 P1 S128\n'),
+          true,
+        );
+        expect(
+          printer.commands.any(
+            (p) =>
+                p['print']?['command'] == 'print_speed' &&
+                p['print']?['param'] == '2',
+          ),
+          true,
+        );
+        expect(
+          printer.commands.any(
+            (p) =>
+                p['print']?['command'] == 'calibration' &&
+                p['print']?['option'] == 6,
+          ),
           true,
         );
         final print = printer.commands.firstWhere(
@@ -314,5 +351,17 @@ void main() {
     });
     expect(body['print']['use_ams'], false);
     expect(body['print']['bed_leveling'], true);
+    for (final invalid in <Map<String, Object?>>[
+      {'action': 'temperature', 'heater': 'bed', 'value': 121},
+      {'action': 'temperature', 'heater': 'nozzle', 'value': -1},
+      {'action': 'speed', 'value': 0},
+      {'action': 'fan', 'index': 4, 'value': 50},
+      {'action': 'calibration', 'option': 32},
+    ]) {
+      await expectLater(
+        api.call({'operation': 'build_control', ...invalid}),
+        throwsStateError,
+      );
+    }
   });
 }

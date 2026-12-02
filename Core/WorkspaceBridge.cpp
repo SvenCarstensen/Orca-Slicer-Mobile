@@ -1,9 +1,14 @@
 #include "BambuBridge.h"
 #include "libslic3r/pchheader.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/TriangleMeshSlicer.hpp"
+#include "libslic3r/MeshBoolean.hpp"
+#include "libslic3r/Preset.hpp"
 #include "libslic3r/Utils.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/Format/STL.hpp"
+#include "libslic3r/Format/svg.hpp"
+#include "libslic3r/Format/STEP.hpp"
 #include "libslic3r/Format/3mf.hpp"
 #include "libslic3r/Format/bbs_3mf.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
@@ -16,8 +21,25 @@ using namespace Slic3r;
 using json = nlohmann::json;
 std::mutex bs_engine_mutex;
 
+void bs_apply_layer_ranges(ModelObject& object,const json& ranges) {
+    if(!ranges.is_array()||ranges.size()>100)throw std::runtime_error("Ungültige Schichthöhenbereiche.");
+    double last=0;
+    for(const auto& row:ranges) {
+        if(!row.is_array()||row.size()!=3)throw std::runtime_error("Ungültiger Schichthöhenbereich.");
+        double lo=row[0],hi=row[1],height=row[2];
+        if(!std::isfinite(lo)||!std::isfinite(hi)||!std::isfinite(height)||lo<last||hi<=lo||height<.01||height>1)throw std::runtime_error("Schichthöhenbereiche müssen aufsteigend, überlappungsfrei und positiv sein.");
+        object.layer_config_ranges[{lo,hi}].set_key_value("layer_height",new ConfigOptionFloat(height));last=hi;
+    }
+}
+
 // Equivalent to the desktop nozzle inventory's preset defaults, including racks.
 void bs_init_printer_config(DynamicPrintConfig& config) {
+    config.set_num_filaments(config.option<ConfigOptionFloats>("filament_diameter")->values.size());
+    const size_t filamentCount=config.option<ConfigOptionFloats>("filament_diameter")->values.size();
+    for(const char* key:{"filament_map","filament_map_2","filament_volume_map","filament_nozzle_map"}) {
+        auto* map=config.option<ConfigOptionInts>(key,true);
+        map->values.resize(filamentCount,map->values.empty()?1:map->values.front());
+    }
     auto diameters=config.option<ConfigOptionFloats>("nozzle_diameter")->values;
     auto maximum=config.option<ConfigOptionInts>("extruder_max_nozzle_count")->values;
     std::vector<int> counts, slots, types; std::vector<double> nozzleDiameters;
@@ -67,7 +89,7 @@ static json schema(const json& request) {
             {"max",def->max == ConfigOptionDef::max_default ? json(nullptr) : json(def->max)},
             {"value",config.option(key)->serialize()}});
     }
-    return {{"fields",fields},{"values",config_values(config)}};
+    return {{"fields",fields},{"values",config_values(config)},{"filamentKeys",Preset::filament_options()}};
 }
 // Keep the editable tablet scene inside the 3MF ZIP. The standard model remains
 // readable by desktop slicers; this extension preserves local meshes and plates.
@@ -114,13 +136,22 @@ static void append_project_asset(const std::string& path,const std::string& name
 static json import_model(const json& request) {
     std::string source=request.at("path"), directory=request.at("directory");
     std::filesystem::create_directories(directory);
-    if(std::filesystem::path(source).extension()==".3mf") {
+    auto extension=std::filesystem::path(source).extension().string();std::transform(extension.begin(),extension.end(),extension.begin(),::tolower);
+    if(extension==".3mf") {
         auto tablet=read_tablet_project(source,directory);if(!tablet.is_null()) return tablet;
     }
     DynamicPrintConfig config;
     ConfigSubstitutionContext substitutions(ForwardCompatibilitySubstitutionRule::EnableSilent);
-    PlateDataPtrs plates;
-    Model model = Model::read_from_file(source, &config, &substitutions, LoadStrategy::AddDefaultInstances | LoadStrategy::LoadModel | LoadStrategy::LoadConfig, &plates);
+    struct ImportResources {
+        PlateDataPtrs plates;std::vector<Preset*> presets;
+        ~ImportResources() {for(auto* p:plates)delete p;for(auto* p:presets)delete p;}
+    } resources;
+    auto& plates=resources.plates;
+    Model model;
+    if(extension==".svg") {std::string message;if(!load_svg(source.c_str(),&model,message))throw std::runtime_error("SVG: "+message);model.add_default_instances();}
+    else if(extension==".step"||extension==".stp") {bool cancelled=false;Step reader(source);if(reader.load()!=Step::Step_Status::LOAD_SUCCESS || reader.mesh(&model,cancelled,false,.03,.5)!=Step::Step_Status::MESH_SUCCESS)throw std::runtime_error("STEP konnte nicht gelesen werden.");model.add_default_instances();}
+    else if(extension==".3mf") {En3mfType type=En3mfType::From_Other;Semver version;model=Model::read_from_archive(source,&config,&substitutions,type,LoadStrategy::AddDefaultInstances|LoadStrategy::LoadModel|LoadStrategy::LoadConfig,&plates,&resources.presets,&version);}
+    else model=Model::read_from_file(source, &config, &substitutions, LoadStrategy::AddDefaultInstances | LoadStrategy::LoadModel | LoadStrategy::LoadConfig, &plates);
     json objects=json::array(); size_t total=0;
     for (size_t i=0;i<model.objects.size();++i) {
         auto* object=model.objects[i];
@@ -130,10 +161,11 @@ static json import_model(const json& request) {
         auto box=mesh.bounding_box();
         auto file=directory+"/object-"+std::to_string(i)+".stl";
         if (!store_stl(file.c_str(), &mesh, true)) throw std::runtime_error("Could not convert model");
-        objects.push_back({{"name",object->name},{"path",file},{"center",{box.center().x(),box.center().y(),box.min.z()}},
+        json ranges=json::array();
+        for(const auto& [range,settings]:object->layer_config_ranges) if(auto* height=settings.get().option<ConfigOptionFloat>("layer_height")) ranges.push_back({range.first,range.second,height->value});
+        objects.push_back({{"layerRanges",ranges},{"name",object->name},{"path",file},{"center",{box.center().x(),box.center().y(),box.min.z()}},
             {"settings",config_values(object->config.get())},{"volumes",object->volumes.size()}});
     }
-    for (auto* p:plates) delete p;
     return {{"objects",objects},{"settings",config_values(config)},
       {"notice","Desktop-3MF als Geometrie und Einstellungen importiert. Bemalungen, Modifikatoren und eingebettete Projektdateien werden noch nicht übernommen; die Originaldatei bleibt unverändert."}};
 }
@@ -144,8 +176,10 @@ static json write_project(const json& request) {
         for (auto* object:loaded.objects) {
             auto* copy=model.add_object(*object);
             copy->name=item.value("name",object->name);
+            if(item.contains("layerRanges"))bs_apply_layer_ranges(*copy,item["layerRanges"]);
             if(item.contains("settings")) for(auto it=item["settings"].begin();it!=item["settings"].end();++it)
                 copy->config.set_key_value(it.key(), [&] { DynamicPrintConfig c; c.set_deserialize_strict(it.key(),it.value().get<std::string>()); return c.option(it.key())->clone(); }());
+            copy->config.set_key_value("extruder",new ConfigOptionInt(item.value("filament",1)));
         }
     }
     auto config=load_config(request.value("profile",""));
@@ -154,7 +188,11 @@ static json write_project(const json& request) {
     auto path=request.at("path").get<std::string>();
     auto temporary=path+".partial.3mf";
     try {
-        if(!store_3mf(temporary.c_str(),&model,&config,false)) throw std::runtime_error("Could not save 3MF project");
+        PlateData plate;plate.plate_index=0;plate.config.apply(config);
+        for(size_t i=0;i<model.objects.size();++i)plate.objects_and_instances.emplace_back(int(i),0);
+        StoreParams params;params.path=temporary.c_str();params.model=&model;params.config=&config;params.plate_data_list={&plate};
+        params.strategy=SaveStrategy::Zip64|SaveStrategy::Silence;
+        if(!store_bbs_3mf(params)) throw std::runtime_error("Could not save Bambu 3MF project");
         if(request.contains("tablet")) {
             append_project_asset(temporary,"Metadata/ipad-studio.json",request["tablet"].dump());
             size_t i=0;
@@ -203,6 +241,53 @@ static json preview(const json& request) {
     if(!file) throw std::runtime_error("Could not write toolpath preview");
     return {{"path",out},{"layers",layers.size()},{"seconds",result.print_statistics.modes[0].time},{"segments",segments}};
 }
+
+extern std::string bs_text_svg(const std::string&,double);
+static json geometry(const json& r) {
+    const std::string action=r.at("action"),dir=r.at("directory");
+    std::filesystem::create_directories(dir);
+    std::vector<TriangleMesh> meshes;
+    if(action=="cube" || action=="sphere" || action=="cylinder" || action=="text") {
+        double size=r.value("size",20.),height=r.value("height",20.);
+        if(!std::isfinite(size)||!std::isfinite(height)||size<.1||size>1000||height<.1||height>1000)throw std::runtime_error("Ungültige Abmessungen");
+        if(action=="cube")meshes.push_back(TriangleMesh(its_make_cube(size,size,height)));
+        if(action=="sphere")meshes.push_back(TriangleMesh(its_make_sphere(size/2,2*PI/90)));
+        if(action=="cylinder")meshes.push_back(TriangleMesh(its_make_cylinder(size/2,height,2*PI/90)));
+        if(action=="text") {
+            auto text=r.at("text").get<std::string>();
+            if(text.empty()||text.size()>500)throw std::runtime_error("Text muss 1 bis 500 Bytes lang sein.");
+            auto svg=dir+"/text.svg";{std::ofstream f(svg);f<<bs_text_svg(text,size);}
+            Model model;std::string message;if(!load_svg(svg.c_str(),&model,message))throw std::runtime_error("Textkontur: "+message);model.add_default_instances();TriangleMesh mesh=model.mesh();
+            auto box=mesh.bounding_box();if(mesh.empty()||box.size().z()<=0)throw std::runtime_error("Schrift enthält keine extrudierbare Kontur.");
+            mesh.scale(Vec3f(1,1,height/box.size().z()));meshes.push_back(std::move(mesh));
+        }
+    } else {
+        auto model=Model::read_from_file(r.at("path").get<std::string>());
+        TriangleMesh mesh=model.mesh();
+        if(action=="split")meshes=mesh.split();
+        else if(action=="cut") {
+            float z=r.at("z");auto box=mesh.bounding_box();
+            if(!std::isfinite(z)||z<=box.min.z()||z>=box.max.z())throw std::runtime_error("Schnittebene muss innerhalb des Objekts liegen.");
+            indexed_triangle_set upper,lower;cut_mesh(mesh.its,z,&upper,&lower,true);
+            meshes.emplace_back(std::move(lower));meshes.emplace_back(std::move(upper));
+        } else if(action=="union"||action=="difference"||action=="intersection") {
+            auto other=Model::read_from_file(r.at("other").get<std::string>());auto b=other.mesh();
+            if(mesh.its.indices.size()+b.its.indices.size()>300000)throw std::runtime_error("Boolesche Operationen sind auf 300.000 Dreiecke begrenzt.");
+            MeshBoolean::make_boolean(mesh,b,meshes,action=="union"?"UNION":action=="difference"?"A_NOT_B":"INTERSECTION");
+        } else throw std::runtime_error("Unknown geometry operation");
+    }
+    json result=json::array();size_t count=0;
+    for(auto& mesh:meshes) {
+        if(mesh.empty())continue;
+        count+=mesh.its.indices.size();if(count>600000)throw std::runtime_error("Ergebnis überschreitet 600.000 Dreiecke.");
+        auto box=mesh.bounding_box();std::string path=dir+"/result-"+std::to_string(result.size())+".stl";
+        if(!store_stl(path.c_str(),&mesh,true))throw std::runtime_error("Geometrie konnte nicht gespeichert werden.");
+        result.push_back({{"path",path},{"center",{box.center().x(),box.center().y(),box.min.z()}},{"triangles",mesh.its.indices.size()},{"volume",mesh.volume()}});
+    }
+    if(result.empty())throw std::runtime_error("Die Operation ergibt keine druckbare Geometrie.");
+    return {{"objects",result}};
+}
+
 const char* bs_workspace(const char* input) {
     static thread_local std::string response;
     try {
@@ -214,6 +299,7 @@ const char* bs_workspace(const char* input) {
         else if(operation=="import") value=import_model(request);
         else if(operation=="project") value=write_project(request);
         else if(operation=="preview") value=preview(request);
+        else if(operation=="geometry") value=geometry(request);
         else throw std::runtime_error("Unknown workspace operation");
         response=json({{"result",value}}).dump();
     } catch(const std::exception& e) {response=json({{"error",e.what()}}).dump();}

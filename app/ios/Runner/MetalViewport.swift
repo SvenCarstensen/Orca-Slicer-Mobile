@@ -38,6 +38,8 @@ final class MetalViewport: NSObject, FlutterPlatformView {
         let reset = UITapGestureRecognizer(target: self, action: #selector(resetCamera))
         reset.numberOfTapsRequired = 2
         metalView.addGestureRecognizer(reset)
+        let select = UITapGestureRecognizer(target:self,action:#selector(selectObject(_:)))
+        select.require(toFail:reset);metalView.addGestureRecognizer(select)
         channel.setMethodCallHandler { [weak self] call, result in
             guard let self else { result(nil); return }
             guard let renderer = self.renderer else {
@@ -46,6 +48,7 @@ final class MetalViewport: NSObject, FlutterPlatformView {
             switch call.method {
             case "setMesh": renderer.update(call.arguments as? [String: Any] ?? [:], replaceMesh: true)
             case "setTransform": renderer.update(call.arguments as? [String: Any] ?? [:], replaceMesh: false)
+            case "setSelection": renderer.selected = call.arguments as? String
             case "resetCamera": renderer.resetCamera()
             case "setCamera": renderer.setCamera(call.arguments as? String ?? "iso")
             default: result(FlutterMethodNotImplemented); return
@@ -62,6 +65,9 @@ final class MetalViewport: NSObject, FlutterPlatformView {
     @objc private func pinch(_ g: UIPinchGestureRecognizer) {
         renderer?.zoom(Float(g.scale)); g.scale = 1; metalView.setNeedsDisplay()
     }
+    @objc private func selectObject(_ gesture: UITapGestureRecognizer) {
+        if let id=renderer?.pick(gesture.location(in:metalView),size:metalView.bounds.size) { channel.invokeMethod("selected",arguments:id) }
+    }
     @objc private func resetCamera() { renderer?.resetCamera(); metalView.setNeedsDisplay() }
     deinit { channel.setMethodCallHandler(nil) }
 }
@@ -77,6 +83,9 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
     let depth: MTLDepthStencilState
     var meshBuffer: MTLBuffer?, bedBuffer: MTLBuffer?, gridBuffer: MTLBuffer?
     var meshCount = 0, gridCount = 0
+    var ranges: [[String:Any]] = []
+    var selected: String?
+    var lastProjection = matrix_identity_float4x4
     var scale: Float = 1, rotation: Float = 0, bed: Float = 256, bedDepth: Float = 256
     var yaw: Float = 0.65, pitch: Float = 0.75, distance: Float = 450
     var modelHeight: Float = 0
@@ -118,6 +127,8 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
         let newBed = (args["bed"] as? NSNumber)?.floatValue ?? bed
         let newDepth = (args["depth"] as? NSNumber)?.floatValue ?? newBed
         if newBed != bed || newDepth != bedDepth { bed = newBed; bedDepth = newDepth; rebuildBed() }
+        ranges = args["objects"] as? [[String:Any]] ?? ranges
+        selected = args["selected"] as? String
         guard replaceMesh else { return }
         meshBuffer = nil; meshCount = 0; modelHeight = 0
         guard let data = (args["vertices"] as? FlutterStandardTypedData)?.data, !data.isEmpty,
@@ -139,7 +150,7 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
             }
         }
         meshCount = vertices.count; meshBuffer = buffer(vertices)
-        resetCamera()
+        if meshCount == 0 { resetCamera() }
     }
     var viewportAspect: Float = 1
     func resetCamera() { yaw = 0.65; pitch = 0.75; distance = max(bed,bedDepth)*2.1 / min(1,max(0.25,viewportAspect)) }
@@ -169,6 +180,30 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
         line(SIMD3(h,0.05,-d),SIMD3(h,0.05,d)); line(SIMD3(-h,0.05,d),SIMD3(h,0.05,d))
         gridCount = grid.count; gridBuffer = buffer(grid)
     }
+    func pick(_ point: CGPoint, size: CGSize) -> String? {
+        guard size.width>0 && size.height>0, let buffer=meshBuffer else { return nil }
+        let inverse=simd_inverse(lastProjection)
+        let x=Float(point.x/size.width)*2-1, y=1-Float(point.y/size.height)*2
+        let near=inverse*SIMD4<Float>(x,y,0,1), far=inverse*SIMD4<Float>(x,y,1,1)
+        let origin=SIMD3(near.x,near.y,near.z)/near.w
+        let direction=simd_normalize(SIMD3(far.x,far.y,far.z)/far.w-origin)
+        let vertices=buffer.contents().bindMemory(to:MeshVertex.self,capacity:meshCount)
+        var closest=Float.infinity, hit:Int?
+        for i in stride(from:0,to:meshCount,by:3) {
+            func vertex(_ index:Int)->SIMD3<Float> { let p=vertices[index].position;return SIMD3(p.x,p.y+0.1,p.z) }
+            let a=vertex(i),b=vertex(i+1),c=vertex(i+2),e1=b-a,e2=c-a
+            let h=simd_cross(direction,e2),det=simd_dot(e1,h)
+            if abs(det)<0.000001 { continue }
+            let s=origin-a,u=simd_dot(s,h)/det
+            if u<0 || u>1 {continue}
+            let q=simd_cross(s,e1),v=simd_dot(direction,q)/det
+            if v<0 || u+v>1 {continue}
+            let t=simd_dot(e2,q)/det
+            if t>0 && t<closest {closest=t;hit=i}
+        }
+        guard let hit else {return nil}
+        return ranges.first { r in let start=r["start"] as? Int ?? 0;return hit>=start && hit<start+(r["count"] as? Int ?? 0) }?["id"] as? String
+    }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         if size.height > 0 { viewportAspect = Float(size.width/size.height); resetCamera() }
     }
@@ -178,18 +213,27 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
         let target = SIMD3<Float>(0,min(modelHeight*scale/2,80),0)
         let eye = target + SIMD3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
         let projectionView = perspective(aspect: Float(view.drawableSize.width/view.drawableSize.height)) * lookAt(eye: eye, target: target)
+        lastProjection = projectionView
         encoder.setRenderPipelineState(pipeline); encoder.setDepthStencilState(depth); encoder.setCullMode(.none)
-        func draw(_ b: MTLBuffer?, count: Int, type: MTLPrimitiveType, model: simd_float4x4, color: SIMD4<Float>) {
+        func draw(_ b: MTLBuffer?, count: Int, type: MTLPrimitiveType, model: simd_float4x4, color: SIMD4<Float>, start: Int = 0) {
             guard let b, count > 0 else { return }
             var u = SceneUniforms(projectionView: projectionView, model: model, color: color)
             encoder.setVertexBuffer(b, offset: 0, index: 0); encoder.setVertexBytes(&u, length: MemoryLayout<SceneUniforms>.stride, index: 1)
-            encoder.drawPrimitives(type: type, vertexStart: 0, vertexCount: count)
+            encoder.drawPrimitives(type: type, vertexStart: start, vertexCount: count)
         }
         draw(bedBuffer,count:6,type:.triangle,model:matrix_identity_float4x4,color:SIMD4(0.35,0.36,0.38,1))
         draw(gridBuffer,count:gridCount,type:.line,model:matrix_identity_float4x4,color:SIMD4(0.48,0.49,0.52,1))
         let c = cos(rotation)*scale, s = sin(rotation)*scale
         let model = simd_float4x4(columns:(SIMD4(c,0,-s,0), SIMD4(0,scale,0,0), SIMD4(s,0,c,0), SIMD4(0,0.1,0,1)))
-        draw(meshBuffer,count:meshCount,type:.triangle,model:model,color:SIMD4(0.50,0.88,0.59,1))
+        let colors: [SIMD4<Float>] = [SIMD4(0.25,0.75,0.42,1),SIMD4(0.25,0.55,0.95,1),SIMD4(0.95,0.55,0.2,1),SIMD4(0.8,0.3,0.7,1)]
+        if ranges.isEmpty { draw(meshBuffer,count:meshCount,type:.triangle,model:model,color:colors[0]) }
+        else { for range in ranges {
+            let start=range["start"] as? Int ?? 0, count=range["count"] as? Int ?? 0
+            guard start>=0 && count>0 && start+count<=meshCount else { continue }
+            var color=colors[max(0,(range["filament"] as? Int ?? 1)-1)%colors.count]
+            if range["id"] as? String == selected { color = simd_min(color*1.35,SIMD4<Float>(repeating:1));color.w=1 }
+            draw(meshBuffer,count:count,type:.triangle,model:model,color:color,start:start)
+        }}
         encoder.endEncoding(); command.present(drawable); command.commit()
     }
     private func lookAt(eye: SIMD3<Float>, target: SIMD3<Float>) -> simd_float4x4 {

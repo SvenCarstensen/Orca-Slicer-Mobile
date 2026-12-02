@@ -13,6 +13,7 @@ import '../../domain/toolpath.dart';
 import '../../services/slicer_engine.dart';
 import '../../services/workspace_engine.dart';
 import '../device/printer_controller.dart';
+import '../device/cloud_controller.dart';
 
 class StudioController extends ChangeNotifier {
   List<SceneObject> objects = [];
@@ -26,6 +27,10 @@ class StudioController extends ChangeNotifier {
   PrinterProfile printer = PrinterProfile.p1s;
   Map<String, String> overrides = {};
   Map<String, dynamic> baseProfile = {};
+  Set<String> filamentKeys = {};
+  List<String> get filamentNames =>
+      (baseProfile['filament_settings_id'] as List? ?? [filamentName])
+          .cast<String>();
   List<Map<String, dynamic>> fields = [];
   Map<String, String> values = {};
   PresetCatalog? catalog;
@@ -34,6 +39,7 @@ class StudioController extends ChangeNotifier {
   Toolpath? toolpath;
   MeshData? renderedMesh;
   final network = PrinterController();
+  final cloud = CloudController();
   String? printPackage;
   final _slicer = SlicerEngine();
   final _native = WorkspaceEngine();
@@ -58,12 +64,14 @@ class StudioController extends ChangeNotifier {
     _disposed = true;
     _slicer.cancel();
     network.dispose();
+    cloud.dispose();
     super.dispose();
   }
 
   Future<void> initialize() async {
     busy = true;
     try {
+      await cloud.restore();
       catalog = await PresetCatalog.load();
       await _loadProfile();
     } catch (e) {
@@ -86,6 +94,9 @@ class StudioController extends ChangeNotifier {
     if (Platform.isIOS || Platform.isAndroid) {
       final path = await _profileFile();
       final data = await _native.call({'operation': 'schema', 'profile': path});
+      filamentKeys = (data['filamentKeys'] as List? ?? [])
+          .cast<String>()
+          .toSet();
       fields = (data['fields'] as List).cast<Map<String, dynamic>>();
       values = Map<String, String>.from(data['values'] as Map);
     }
@@ -154,6 +165,23 @@ class StudioController extends ChangeNotifier {
     ]);
   }
 
+  List<Map<String, Object?>> get viewportObjects {
+    var start = 0;
+    return [
+      for (final o in plateObjects.where((o) => o.printable))
+        (() {
+          final item = <String, Object?>{
+            'id': o.id,
+            'start': start,
+            'count': o.mesh.triangleCount * 3,
+            'filament': o.filament,
+          };
+          start += o.mesh.triangleCount * 3;
+          return item;
+        })(),
+    ];
+  }
+
   void undo() {
     if (!canUndo) return;
     _redo.add(_Snapshot(this));
@@ -187,21 +215,104 @@ class StudioController extends ChangeNotifier {
 
   Future<void> choosePreset(Map<String, dynamic> preset, bool filament) async {
     if (busy) return;
+    if (filament) {
+      await setFilament(preset, 0);
+      return;
+    }
     _checkpoint();
     baseProfile = {
       ...baseProfile,
       ...Map<String, dynamic>.from(preset['config'] as Map),
     };
-    if (filament) {
-      filamentName = preset['name'] as String;
-      baseProfile['filament_settings_id'] = [filamentName];
-    } else {
-      processName = preset['name'] as String;
-      baseProfile['print_settings_id'] = processName;
-      overrides = {};
-    }
+    processName = preset['name'] as String;
+    baseProfile['print_settings_id'] = processName;
+    overrides = {};
+    if (filamentNames.length > 1) overrides['enable_prime_tower'] = '1';
     _changed();
     await _run('Profil laden …', _refreshSchema);
+  }
+
+  Future<void> setFilament(Map<String, dynamic> preset, int index) async {
+    if (busy || index < 0 || index > 15) return;
+    _checkpoint();
+    final config = Map<String, dynamic>.from(preset['config'] as Map);
+    final names = [...filamentNames];
+    while (names.length <= index) {
+      names.add(preset['name'] as String);
+    }
+    names[index] = preset['name'] as String;
+    final next = Map<String, dynamic>.from(baseProfile);
+    final keys = {
+      ...filamentKeys,
+      ...config.keys.where((k) => config[k] is List),
+      'filament_ids',
+      'filament_colour',
+    };
+    for (final key in keys) {
+      final supplied = config[key], existing = baseProfile[key];
+      if (supplied is! List && existing is! List) continue;
+      final fallback = existing is List && existing.isNotEmpty
+          ? existing.first
+          : supplied is List && supplied.isNotEmpty
+          ? supplied.first
+          : '0';
+      final vector = List<Object?>.generate(
+        names.length,
+        (i) => existing is List && i < existing.length ? existing[i] : fallback,
+      );
+      if (supplied is List && supplied.isNotEmpty) {
+        vector[index] = supplied.first;
+      }
+      next[key] = vector;
+    }
+    final colors = List<String>.generate(
+      names.length,
+      (i) => ['#40BF6B', '#408CE6', '#F29D33', '#C74FAB'][i % 4],
+    );
+    next['filament_colour'] = colors;
+    next['filament_settings_id'] = names;
+    next['filament_map'] = List.filled(names.length, '1');
+    // Same initial purge volumes as the upstream defaults; editable in settings.
+    next['flush_volumes_vector'] = List.filled(names.length * 2, '140');
+    next['flush_volumes_matrix'] = [
+      for (var a = 0; a < names.length; a++)
+        for (var b = 0; b < names.length; b++) a == b ? '0' : '280',
+    ];
+    baseProfile = next;
+    filamentName = names.first;
+    if (names.length > 1) overrides = {...overrides, 'enable_prime_tower': '1'};
+    _changed();
+    await _run('Filament laden …', _refreshSchema);
+  }
+
+  Future<void> removeLastFilament() async {
+    if (busy || filamentNames.length <= 1) return;
+    _checkpoint();
+    final count = filamentNames.length - 1;
+    final next = Map<String, dynamic>.from(baseProfile);
+    for (final key in {
+      ...filamentKeys,
+      'filament_ids',
+      'filament_colour',
+      'filament_settings_id',
+      'filament_map',
+    }) {
+      final value = next[key];
+      if (value is List && value.length > count) {
+        next[key] = value.take(count).toList();
+      }
+    }
+    next['flush_volumes_vector'] = List.filled(count * 2, '140');
+    next['flush_volumes_matrix'] = [
+      for (var a = 0; a < count; a++)
+        for (var b = 0; b < count; b++) a == b ? '0' : '280',
+    ];
+    baseProfile = next;
+    objects = objects
+        .map((o) => o.filament > count ? o.copyWith(filament: 1) : o)
+        .toList();
+    _changed();
+    await _run('Filament entfernen …', _refreshSchema);
   }
 
   Future<void> _refreshSchema() async {
@@ -211,6 +322,9 @@ class StudioController extends ChangeNotifier {
         'operation': 'schema',
         'profile': await _profileFile(),
       });
+      filamentKeys = (data['filamentKeys'] as List? ?? [])
+          .cast<String>()
+          .toSet();
       fields = (data['fields'] as List).cast();
       values = Map<String, String>.from(data['values'] as Map);
       notifyListeners();
@@ -279,6 +393,31 @@ class StudioController extends ChangeNotifier {
         printable: printable,
         plate: plate,
         filament: filament,
+      ),
+    );
+    _changed();
+  }
+
+  void setLayerRanges(List<List<double>> ranges) {
+    if (busy || selection == null) return;
+    var last = 0.0;
+    for (final r in ranges) {
+      if (r.length != 3 ||
+          r.any((v) => !v.isFinite) ||
+          r[0] < last ||
+          r[1] <= r[0] ||
+          r[2] < .01 ||
+          r[2] > 1) {
+        throw const FormatException(
+          'Ungültige oder überlappende Höhenbereiche.',
+        );
+      }
+      last = r[1];
+    }
+    _checkpoint();
+    _replace(
+      selection!.copyWith(
+        layerRanges: ranges.map((r) => List<double>.unmodifiable(r)).toList(),
       ),
     );
     _changed();
@@ -520,6 +659,94 @@ class StudioController extends ChangeNotifier {
     return result;
   }
 
+  Future<void> geometryAction(
+    String action, {
+    String? otherId,
+    double size = 20,
+    double height = 20,
+    double? z,
+    String text = '',
+  }) async {
+    if (busy) return;
+    final original = selection;
+    final create = ['cube', 'sphere', 'cylinder', 'text'].contains(action);
+    if (!create && original == null) return;
+    await _run('Geometrie berechnen …', () async {
+      final temp = await (await getTemporaryDirectory()).createTemp(
+        'geometry-',
+      );
+      try {
+        final request = <String, Object?>{
+          'operation': 'geometry',
+          'action': action,
+          'directory': temp.path,
+          'size': size,
+          'height': height,
+          'text': text,
+        };
+        if (!create) {
+          final input = File('${temp.path}/input.stl');
+          await input.writeAsBytes(binaryStl(original!.transformed()));
+          request['path'] = input.path;
+          if (z != null) request['z'] = z;
+        }
+        if (otherId != null) {
+          final other = objects.firstWhere((o) => o.id == otherId);
+          final input = File('${temp.path}/other.stl');
+          await input.writeAsBytes(binaryStl(other.transformed()));
+          request['other'] = input.path;
+        }
+        final result = await _native.call(request);
+        final generated = <SceneObject>[];
+        for (final raw in result['objects'] as List) {
+          final mesh = await compute(_parseStl, (
+            await File(raw['path'] as String).readAsBytes(),
+            create
+                ? (action == 'text' ? text : action)
+                : '${original!.name} ${generated.length + 1}',
+          ));
+          final position = create
+              ? [printer.bed / 2, printer.depth / 2, 0.0]
+              : (raw['center'] as List)
+                    .map((v) => (v as num).toDouble())
+                    .toList();
+          generated.add(
+            SceneObject(
+              id: _id(),
+              name: mesh.name,
+              mesh: mesh,
+              plate: activePlate,
+              position: position,
+              filament: create ? 1 : original!.filament,
+              overrides: create ? {} : original!.overrides,
+            ),
+          );
+        }
+        final retained = create
+            ? objects
+            : objects
+                  .where((o) => o.id != original!.id && o.id != otherId)
+                  .toList();
+        if ([
+              ...retained,
+              ...generated,
+            ].fold(0, (n, o) => n + o.mesh.triangleCount) >
+            600000) {
+          throw const FormatException(
+            'Das Projekt überschreitet 600.000 Dreiecke.',
+          );
+        }
+        _checkpoint();
+        objects = [...retained, ...generated];
+        selectedId = generated.first.id;
+        _changed();
+        status = 'Geometrie aktualisiert';
+      } finally {
+        await temp.delete(recursive: true);
+      }
+    });
+  }
+
   Future<void> importModels() async {
     if (busy) return;
     final files = await openFiles(
@@ -605,6 +832,13 @@ class StudioController extends ChangeNotifier {
                 scale: vector('scale', [1, 1, 1]),
                 printable: raw['printable'] as bool? ?? true,
                 filament: raw['filament'] as int? ?? 1,
+                layerRanges: (raw['layerRanges'] as List? ?? [])
+                    .map(
+                      (r) => (r as List)
+                          .map((v) => (v as num).toDouble())
+                          .toList(),
+                    )
+                    .toList(),
                 overrides: Map<String, String>.from(
                   raw['settings'] as Map? ?? {},
                 ),
@@ -774,7 +1008,9 @@ class StudioController extends ChangeNotifier {
             'path': file.path,
             'localPath': local.path,
             'name': o.name,
+            'filament': o.filament,
             'settings': o.overrides,
+            'layerRanges': o.layerRanges,
           });
         }
         await _native.call({
@@ -802,6 +1038,7 @@ class StudioController extends ChangeNotifier {
                   'rotation': o.rotation,
                   'scale': o.scale,
                   'settings': o.overrides,
+                  'layerRanges': o.layerRanges,
                 },
             ],
           },

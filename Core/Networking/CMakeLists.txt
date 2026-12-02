@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(TabletBambooNetworking LANGUAGES C CXX)
+project(TabletBambooNetworking LANGUAGES C CXX OBJCXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
@@ -25,3 +25,15 @@ target_include_directories(TabletBambooNetworking PRIVATE
   "${OBN}/include" "${CMAKE_CURRENT_BINARY_DIR}" "${ROOT}/Build/engine-source/src")
 target_compile_definitions(TabletBambooNetworking PRIVATE OBN_VERSION_STRING="02.09.02.99" ABI_VERSION=0x020902)
 target_link_libraries(TabletBambooNetworking PRIVATE obn_mosquitto_iface OpenSSL::SSL OpenSSL::Crypto)
+
+target_sources(TabletBambooNetworking PRIVATE
+  CloudBridge.cpp HTTPApple.mm CameraBridge.cpp
+  "${OBN}/src/cloud_auth.cpp" "${OBN}/src/cloud_session.cpp" "${OBN}/src/json_lite.cpp"
+  "${ROOT}/Build/network-source/BambuSourceIOS.cpp" "${ROOT}/Build/network-source/SourceLogIOS.cpp"
+  "${OBN}/stubs/tls_socket.cpp" "${OBN}/stubs/rtsp_client.cpp"
+  "${OBN}/stubs/rtsp_passthrough.cpp" "${OBN}/stubs/h264_avcc.cpp"
+  "${OBN}/src/tunnel_local.cpp" "${OBN}/src/tls_dial.cpp"
+  "${OBN}/src/camera/TutkCameraSource.cpp" "${OBN}/src/camera/tutk/TutkSession.cpp"
+  "${OBN}/src/camera/tutk/IotcClient.cpp" "${OBN}/src/camera/tutk/Fec.cpp")
+target_include_directories(TabletBambooNetworking PRIVATE "${OBN}/src" "${OBN}/stubs")
+set_source_files_properties(HTTPApple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

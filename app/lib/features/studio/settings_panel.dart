@@ -70,6 +70,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
     final filtered = c.fields
         .where(
           (f) =>
+              f['key'] != 'extruder' &&
               (advanced || (f['mode'] as int) == 0) &&
               (query.isNotEmpty
                   ? '${f['label']} ${f['key']} ${f['tooltip']}'
@@ -146,11 +147,37 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     style: const TextStyle(fontSize: 11, color: Colors.white60),
                   ),
                 ),
-                _heading('Projektfilament', Icons.adjust),
-                _preset(
-                  c.filamentName.isEmpty ? 'Filament wählen' : c.filamentName,
-                  c.filaments,
-                  true,
+                _heading('Projektfilamente', Icons.adjust),
+                for (var slot = 0; slot < c.filamentNames.length; slot++)
+                  _preset(
+                    '${slot + 1} · ${c.filamentNames[slot]}',
+                    c.filaments,
+                    true,
+                    slot: slot,
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Wrap(
+                    children: [
+                      TextButton.icon(
+                        onPressed: c.busy || c.filamentNames.length >= 16
+                            ? null
+                            : () => _selectPreset(
+                                c.filaments,
+                                true,
+                                slot: c.filamentNames.length,
+                              ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Filament'),
+                      ),
+                      if (c.filamentNames.length > 1)
+                        IconButton(
+                          tooltip: 'Letztes Filament entfernen',
+                          onPressed: c.busy ? null : c.removeLastFilament,
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                    ],
+                  ),
                 ),
                 _heading('Prozess', Icons.tune),
                 Padding(
@@ -300,13 +327,14 @@ class _SettingsPanelState extends State<SettingsPanel> {
   Widget _preset(
     String label,
     List<Map<String, dynamic>> entries,
-    bool filament,
-  ) => Padding(
+    bool filament, {
+    int slot = 0,
+  }) => Padding(
     padding: const EdgeInsets.all(12),
     child: OutlinedButton(
       onPressed: c.busy || entries.isEmpty
           ? null
-          : () => _selectPreset(entries, filament),
+          : () => _selectPreset(entries, filament, slot: slot),
       child: Row(
         children: [
           if (filament) ...[
@@ -327,8 +355,9 @@ class _SettingsPanelState extends State<SettingsPanel> {
   );
   Future<void> _selectPreset(
     List<Map<String, dynamic>> entries,
-    bool filament,
-  ) async {
+    bool filament, {
+    int slot = 0,
+  }) async {
     String search = '';
     final selected = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -378,7 +407,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
         ),
       ),
     );
-    if (selected != null) c.choosePreset(selected, filament);
+    if (selected != null) {
+      if (filament) {
+        await c.setFilament(selected, slot);
+      } else {
+        await c.choosePreset(selected, false);
+      }
+    }
   }
 
   Widget _field(Map<String, dynamic> f) {

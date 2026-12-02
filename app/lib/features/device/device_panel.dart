@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'camera_panel.dart';
+import 'device_controls.dart';
+import 'cloud_panel.dart';
 import '../../domain/print_settings.dart';
 import '../studio/studio_controller.dart';
 import '../studio/settings_panel.dart';
@@ -62,6 +65,18 @@ class _DevicePanelState extends State<DevicePanel> {
               'Direkte LAN-Verbindung · Open Bamboo Networking',
               style: TextStyle(color: Colors.white60),
             ),
+            CloudPanel(
+              cloud: widget.studio.cloud,
+              onUseLan: (device) {
+                serial.text = '${device['dev_id'] ?? ''}';
+                code.text = '${device['access_code'] ?? ''}';
+                setState(() {});
+              },
+            ),
+            if (c.connected) ...[
+              CameraPanel(printer: c),
+              DeviceControls(printer: c),
+            ],
             if (c.error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -380,7 +395,7 @@ class _DevicePanelState extends State<DevicePanel> {
       );
       return;
     }
-    int? slot;
+    final slots = List<int>.filled(studio.filamentNames.length, -1);
     bool leveling = true;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -394,31 +409,31 @@ class _DevicePanelState extends State<DevicePanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${studio.printer.presetName}\n${studio.filamentName}\n${studio.processName}',
+                  '${studio.printer.presetName}\n${studio.filamentNames.join('\n')}\n${studio.processName}',
                 ),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<int>(
-                  initialValue: -1,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Filamentquelle',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: -1,
-                      child: Text('Externe Spule'),
+                for (var filament = 0; filament < slots.length; filament++)
+                  DropdownButtonFormField<int>(
+                    initialValue: slots[filament],
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Filament ${filament + 1}: Quelle',
                     ),
-                    for (final t in c.trays)
-                      DropdownMenuItem(
-                        value: t['slot'] as int,
-                        child: Text(
-                          '${t['label']} · ${t['tray_type'] ?? 'Unbekannt'}',
-                        ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: -1,
+                        child: Text('Externe Spule'),
                       ),
-                  ],
-                  onChanged: (v) =>
-                      set(() => slot = v == null || v < 0 ? null : v),
-                ),
+                      for (final t in c.trays)
+                        DropdownMenuItem(
+                          value: t['slot'] as int,
+                          child: Text(
+                            '${t['label']} · ${t['tray_type'] ?? 'Unbekannt'}',
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => set(() => slots[filament] = v ?? -1),
+                  ),
                 if (start)
                   CheckboxListTile(
                     value: leveling,
@@ -441,7 +456,9 @@ class _DevicePanelState extends State<DevicePanel> {
               child: const Text('Zurück'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: start && slots.length > 1 && slots.any((s) => s < 0)
+                  ? null
+                  : () => Navigator.pop(ctx, true),
               child: Text(start ? 'Druck starten' : 'Übertragen'),
             ),
           ],
@@ -453,7 +470,7 @@ class _DevicePanelState extends State<DevicePanel> {
         studio.printPackage!,
         studio.projectName,
         start: start,
-        amsSlot: slot,
+        amsMapping: slots.every((s) => s < 0) ? <int>[] : slots,
         leveling: leveling,
       );
     }

@@ -28,6 +28,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Kalibrierwürfel.stl'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      controller.network.state = {
+        'connection': 'connected',
+        'telemetry': {
+          'print': {'gcode_state': 'IDLE'},
+        },
+      };
+      controller.setTab(2);
+      await tester.pumpAndSettle();
+      expect(find.text('Kamera'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }

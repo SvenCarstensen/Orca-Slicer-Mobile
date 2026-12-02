@@ -82,12 +82,34 @@ BBL::PrintParams printParams(const json& r) {
     p.ams_mapping=r.value("amsMapping",json::array()).dump();
     return p;
 }
+json deviceControl(const json& r) {
+    auto action=r.at("action").get<std::string>();
+    json body={{"sequence_id",obn::next_mqtt_seq_id()}};std::string section="print";
+    if(action=="light") {
+        section="system";body.update({{"command","ledctrl"},{"led_node","chamber_light"},{"led_mode",r.value("enabled",false)?"on":"off"},{"led_on_time",500},{"led_off_time",500},{"loop_times",1},{"interval_time",0}});
+    } else if(action=="speed") {
+        int v=r.at("value");if(v<1||v>4)throw std::runtime_error("Ungültiger Druckmodus");
+        body.update({{"command","print_speed"},{"param",std::to_string(v)}});
+    } else if(action=="temperature") {
+        auto heater=r.at("heater").get<std::string>();int v=r.at("value");
+        if((heater!="nozzle"&&heater!="bed")||v<0||v>(heater=="bed"?120:350))throw std::runtime_error("Ungültige Zieltemperatur");
+        body.update({{"command","gcode_line"},{"param",std::string(heater=="bed"?"M140 S":"M104 S")+std::to_string(v)+"\n"}});
+    } else if(action=="fan") {
+        int v=r.at("value"),index=r.at("index");if(v<0||v>100||index<1||index>3)throw std::runtime_error("Ungültige Lüftereinstellung");
+        body.update({{"command","gcode_line"},{"param","M106 P"+std::to_string(index)+" S"+std::to_string((v*255+50)/100)+"\n"}});
+    } else if(action=="calibration") {
+        int option=r.at("option");if(option<=0||(option&~14))throw std::runtime_error("Ungültige Kalibrierung");
+        body.update({{"command","calibration"},{"option",option}});
+    } else throw std::runtime_error("Unknown device control");
+    return {{section,body}};
+}
 json execute(const json& r) {
     const std::string op=r.at("operation");
     if(op=="poll") {std::lock_guard<std::mutex> l(stateMutex);return state;}
     if(op=="cancel") {cancelTransfer=true;return json::object();}
     std::lock_guard<std::mutex> control(operationMutex);
-    if(op=="version") return {{"name","Open Bamboo Networking"},{"version",OBN_PROJECT_VERSION},{"commit","7292dc23c492fabc2874ce614690595ef430d779"},{"tlsVerification",true},{"cloud",false}};
+    if(op=="build_control")return deviceControl(r);
+    if(op=="version") return {{"name","Open Bamboo Networking"},{"version",OBN_PROJECT_VERSION},{"commit","7292dc23c492fabc2874ce614690595ef430d779"},{"tlsVerification",true},{"cloud",true}};
     if(op=="connect") {connect(r);return json::object();}
     if(op=="disconnect") {session.reset();discovery.stop();setState("connection","disconnected");return json::object();}
     if(op=="discover") {
@@ -113,6 +135,7 @@ json execute(const json& r) {
         return json::parse(obn::print_job::build_project_file_json(p,opts));
     }
     if(!session || !session->client->is_connected())throw std::runtime_error("Drucker ist nicht verbunden.");
+    if(op=="control") {publish(deviceControl(r));return {{"sent",true}};}
     if(op=="command") {
         auto command=required(r,"command");
         if(command!="pause" && command!="resume" && command!="stop" && command!="pushall")throw std::runtime_error("Unsupported printer command");

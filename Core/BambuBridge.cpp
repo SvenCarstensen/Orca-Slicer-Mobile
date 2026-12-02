@@ -20,13 +20,14 @@ using namespace Slic3r;
 extern std::mutex bs_engine_mutex;
 extern thread_local std::string bs_latest_error;
 extern void bs_init_printer_config(DynamicPrintConfig&);
+extern void bs_apply_layer_ranges(ModelObject&,const nlohmann::json&);
 struct BSJob {
     std::atomic<float> progress{0};
     std::atomic<bool> cancelled{false};
     Print print;
     std::string result, error;
 };
-const char* bs_engine_version() { return "Bambu Studio cf1945f · iPad port 0.2"; }
+const char* bs_engine_version() { return "Bambu Studio cf1945f · iPad port 0.3"; }
 BSJob* bs_job_create() { try { return new BSJob; } catch (...) { return nullptr; } }
 float bs_job_progress(const BSJob* j) { return j ? j->progress.load() : 0; }
 void bs_job_cancel(BSJob* j) { if (j) { j->cancelled = true; j->print.cancel(); } }
@@ -69,9 +70,10 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
             auto name=part.value("name", "Object");
             auto* object=model.add_object(name.c_str(), "model.stl", TriangleMesh(std::move(its)));
             object->add_instance();
-            object->config.set_key_value("extruder",new ConfigOptionInt(part.value("filament",1)));
+            if(part.contains("layerRanges"))bs_apply_layer_ranges(*object,part["layerRanges"]);
             if(part.contains("settings")) for(auto it=part["settings"].begin();it!=part["settings"].end();++it)
                 object->config.set_key_value(it.key(), [&] { DynamicPrintConfig c; c.set_deserialize_strict(it.key(),it.value().get<std::string>()); return c.option(it.key())->clone(); }());
+            object->config.set_key_value("extruder",new ConfigOptionInt(part.value("filament",1)));
         }
 
         // apply() creates options through their definitions, retaining enum maps.

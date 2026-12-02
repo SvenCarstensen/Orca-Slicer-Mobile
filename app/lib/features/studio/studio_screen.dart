@@ -36,7 +36,11 @@ class _StudioScreenState extends State<StudioScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) c.network.suspend();
+    if (state == AppLifecycleState.resumed) c.cloud.resume();
+    if (state == AppLifecycleState.paused) {
+      c.network.suspend();
+      c.cloud.suspend();
+    }
   }
 
   Future<void> share(String? path) async {
@@ -376,6 +380,38 @@ class _StudioScreenState extends State<StudioScreen>
                 c.selection == null || c.busy ? null : c.remove,
               ),
               PopupMenuButton<String>(
+                tooltip: 'Modellwerkzeuge',
+                icon: const Icon(Icons.handyman_outlined),
+                enabled: !c.busy,
+                onSelected: _geometry,
+                itemBuilder: (_) => [
+                  for (final entry in {
+                    'cube': 'Quader hinzufügen',
+                    'cylinder': 'Zylinder hinzufügen',
+                    'sphere': 'Kugel hinzufügen',
+                    'text': 'Text hinzufügen',
+                    'cut': 'Schneiden',
+                    'layers': 'Variable Schichthöhen',
+                    'split': 'In Teile zerlegen',
+                    'union': 'Vereinigung',
+                    'difference': 'Differenz',
+                    'intersection': 'Schnittmenge',
+                  }.entries)
+                    PopupMenuItem(
+                      value: entry.key,
+                      enabled:
+                          [
+                            'cube',
+                            'cylinder',
+                            'sphere',
+                            'text',
+                          ].contains(entry.key) ||
+                          c.selection != null,
+                      child: Text(entry.value),
+                    ),
+                ],
+              ),
+              PopupMenuButton<String>(
                 tooltip: 'Kamera',
                 icon: const Icon(Icons.view_in_ar, size: 21),
                 onSelected: (v) => setState(() {
@@ -404,6 +440,9 @@ class _StudioScreenState extends State<StudioScreen>
             Positioned.fill(
               child: ModelViewport(
                 mesh: c.renderedMesh,
+                objects: c.viewportObjects,
+                selectedId: c.selectedId,
+                onSelect: c.select,
                 scale: 1,
                 rotation: 0,
                 bed: c.printer.bed,
@@ -556,6 +595,235 @@ class _StudioScreenState extends State<StudioScreen>
     message: title,
     child: IconButton(onPressed: action, icon: Icon(icon, size: 22)),
   );
+  Future<void> _layerRanges() async {
+    final object = c.selection;
+    if (object == null) return;
+    final text = TextEditingController(
+      text: object.layerRanges.map((r) => r.join(';')).join('\n'),
+    );
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Variable Schichthöhen'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Eine Zeile pro Bereich: von Z; bis Z; Schichthöhe (mm). Außerhalb gilt die Prozesseinstellung. Leere Eingabe entfernt alle Bereiche.',
+                ),
+                TextField(
+                  controller: text,
+                  minLines: 4,
+                  maxLines: 8,
+                  decoration: const InputDecoration(
+                    hintText: '0;10;0.12\n10;30;0.20',
+                  ),
+                ),
+                if (error != null)
+                  Text(
+                    error!,
+                    style: const TextStyle(color: Colors.orangeAccent),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () {
+                try {
+                  final ranges = text.text
+                      .split('\n')
+                      .where((s) => s.trim().isNotEmpty)
+                      .map(
+                        (s) => s
+                            .split(';')
+                            .map(
+                              (v) =>
+                                  double.parse(v.trim().replaceAll(',', '.')),
+                            )
+                            .toList(),
+                      )
+                      .toList();
+                  c.setLayerRanges(ranges);
+                  Navigator.pop(ctx);
+                } catch (e) {
+                  set(
+                    () => error =
+                        'Bitte aufsteigende Bereiche und gültige Schichthöhen eingeben.',
+                  );
+                }
+              },
+              child: const Text('Anwenden'),
+            ),
+          ],
+        ),
+      ),
+    );
+    text.dispose();
+  }
+
+  Future<void> _geometry(String action) async {
+    if (action == 'layers') {
+      await _layerRanges();
+      return;
+    }
+    final object = c.selection;
+    if (action == 'split') {
+      await c.geometryAction(action);
+      return;
+    }
+    final boolean = ['union', 'difference', 'intersection'].contains(action);
+    final choices = c.plateObjects.where((o) => o.id != object?.id).toList();
+    if (boolean && choices.isEmpty) {
+      c.error = 'Für diese Operation wird ein zweites Objekt benötigt.';
+      c.notifyListeners();
+      return;
+    }
+    final size = TextEditingController(text: '20'),
+        height = TextEditingController(text: action == 'text' ? '2' : '20'),
+        text = TextEditingController(text: 'Bambu Studio');
+    final cut = TextEditingController(
+      text: object == null
+          ? '10'
+          : ((object.bounds[2] + object.bounds[5]) / 2).toStringAsFixed(2),
+    );
+    String? other = choices.firstOrNull?.id, error;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(
+            {
+              'cube': 'Quader',
+              'sphere': 'Kugel',
+              'cylinder': 'Zylinder',
+              'text': 'Extrudierter Text',
+              'cut': 'Horizontal schneiden',
+              'union': 'Vereinigung',
+              'difference': 'Ausgewähltes Objekt minus …',
+              'intersection': 'Schnittmenge',
+            }[action]!,
+          ),
+          content: SizedBox(
+            width: 390,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (boolean)
+                  DropdownButtonFormField<String>(
+                    initialValue: other,
+                    items: choices
+                        .map(
+                          (o) => DropdownMenuItem(
+                            value: o.id,
+                            child: Text(o.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => other = v,
+                  ),
+                if (action == 'text')
+                  TextField(
+                    controller: text,
+                    maxLength: 80,
+                    decoration: const InputDecoration(labelText: 'Text'),
+                  ),
+                if (!boolean && action != 'cut') ...[
+                  TextField(
+                    controller: size,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: action == 'text'
+                          ? 'Schriftgröße (mm)'
+                          : 'Breite / Durchmesser (mm)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (action != 'sphere')
+                    TextField(
+                      controller: height,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Höhe / Extrusion (mm)',
+                      ),
+                    ),
+                ],
+                if (action == 'cut') ...[
+                  TextField(
+                    controller: cut,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Z der Schnittebene (mm)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Beide Teile bleiben erhalten. Anschließend auflegen und anordnen.',
+                  ),
+                ],
+                if (error != null)
+                  Text(
+                    error!,
+                    style: const TextStyle(color: Colors.orangeAccent),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () {
+                double? parse(String s) =>
+                    double.tryParse(s.replaceAll(',', '.'));
+                if ([
+                  size.text,
+                  height.text,
+                  cut.text,
+                ].any((s) => parse(s) == null || !parse(s)!.isFinite)) {
+                  set(() => error = 'Bitte gültige Zahlen eingeben.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Anwenden'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (apply == true) {
+      await c.geometryAction(
+        action,
+        otherId: boolean ? other : null,
+        size: double.parse(size.text.replaceAll(',', '.')),
+        height: double.parse(height.text.replaceAll(',', '.')),
+        z: double.parse(cut.text.replaceAll(',', '.')),
+        text: text.text,
+      );
+    }
+    size.dispose();
+    height.dispose();
+    cut.dispose();
+    text.dispose();
+  }
+
   Future<void> _transform(String title, List<double> original) async {
     final controllers = original
         .map((v) => TextEditingController(text: v.toStringAsFixed(2)))
@@ -642,6 +910,7 @@ class _StudioScreenState extends State<StudioScreen>
     if (object == null) return;
     final name = TextEditingController(text: object.name);
     var plate = object.plate;
+    var filament = object.filament;
     final save = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -666,6 +935,24 @@ class _StudioScreenState extends State<StudioScreen>
                 decoration: const InputDecoration(labelText: 'Druckplatte'),
               ),
               const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: filament,
+                decoration: const InputDecoration(labelText: 'Filament'),
+                items: [
+                  for (var i = 0; i < c.filamentNames.length; i++)
+                    DropdownMenuItem(
+                      value: i + 1,
+                      child: Text(
+                        '${i + 1} · ${c.filamentNames[i]}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                isExpanded: true,
+                onChanged: (v) => filament = v!,
+              ),
+
+              const SizedBox(height: 16),
               Text(
                 '${object.mesh.triangleCount} Dreiecke · ${object.mesh.dimensions.map((v) => v.toStringAsFixed(1)).join(' × ')} mm',
               ),
@@ -684,7 +971,9 @@ class _StudioScreenState extends State<StudioScreen>
         ],
       ),
     );
-    if (save == true) c.editObject(name: name.text, plate: plate);
+    if (save == true) {
+      c.editObject(name: name.text, plate: plate, filament: filament);
+    }
     name.dispose();
   }
 
@@ -843,7 +1132,7 @@ class _StudioScreenState extends State<StudioScreen>
   void _about() => showAboutDialog(
     context: context,
     applicationName: 'Bambu Studio for iPad',
-    applicationVersion: '0.2 · Community-Version',
+    applicationVersion: '0.3 · Community-Version',
     applicationLegalese:
         'Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nKein offizielles Produkt von Bambu Lab.',
   );

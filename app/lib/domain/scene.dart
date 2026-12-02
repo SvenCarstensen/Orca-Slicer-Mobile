@@ -10,6 +10,7 @@ class SceneObject {
   final bool printable;
   final List<double> position, rotation, scale;
   final Map<String, String> overrides;
+  final List<List<double>> layerRanges;
   const SceneObject({
     required this.id,
     required this.name,
@@ -21,6 +22,7 @@ class SceneObject {
     this.rotation = const [0, 0, 0],
     this.scale = const [1, 1, 1],
     this.overrides = const {},
+    this.layerRanges = const [],
   });
   SceneObject copyWith({
     String? id,
@@ -32,6 +34,7 @@ class SceneObject {
     List<double>? rotation,
     List<double>? scale,
     Map<String, String>? overrides,
+    List<List<double>>? layerRanges,
   }) => SceneObject(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -43,6 +46,7 @@ class SceneObject {
     rotation: rotation ?? this.rotation,
     scale: scale ?? this.scale,
     overrides: overrides ?? this.overrides,
+    layerRanges: layerRanges ?? this.layerRanges,
   );
   Float32List transformed() {
     final result = Float32List(mesh.vertices.length);
@@ -105,6 +109,7 @@ class SceneObject {
     'name': name,
     'filament': filament,
     'settings': overrides,
+    'layerRanges': layerRanges,
   };
 }
 

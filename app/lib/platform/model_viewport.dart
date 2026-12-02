@@ -7,6 +7,9 @@ import '../domain/mesh.dart';
 /// Shared viewport contract; iOS registers Metal, Android can register its GPU backend.
 class ModelViewport extends StatefulWidget {
   final MeshData? mesh;
+  final List<Map<String, Object?>> objects;
+  final String? selectedId;
+  final ValueChanged<String>? onSelect;
   final double scale, rotation, bed;
   final double? depth;
   final String camera;
@@ -14,6 +17,9 @@ class ModelViewport extends StatefulWidget {
   const ModelViewport({
     super.key,
     this.mesh,
+    this.objects = const [],
+    this.selectedId,
+    this.onSelect,
     required this.scale,
     required this.rotation,
     required this.bed,
@@ -31,6 +37,8 @@ class _ModelViewportState extends State<ModelViewport> {
   String? _error;
   Map<String, Object?> get _parameters => {
     'vertices': widget.mesh?.vertices,
+    'objects': widget.objects,
+    'selected': widget.selectedId,
     'scale': widget.scale,
     'rotation': widget.rotation,
     'bed': widget.bed,
@@ -39,6 +47,9 @@ class _ModelViewportState extends State<ModelViewport> {
   @override
   void didUpdateWidget(covariant ModelViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.selectedId != oldWidget.selectedId) {
+      _send('setSelection', widget.selectedId);
+    }
     if (widget.revision != oldWidget.revision) {
       _send('setMesh', _parameters);
     } else if (widget.scale != oldWidget.scale ||
@@ -90,6 +101,11 @@ class _ModelViewportState extends State<ModelViewport> {
       },
       onPlatformViewCreated: (id) {
         _channel = MethodChannel('plate_studio/viewport/$id');
+        _channel!.setMethodCallHandler((call) async {
+          if (call.method == 'selected' && call.arguments is String) {
+            widget.onSelect?.call(call.arguments as String);
+          }
+        });
       },
     );
   }

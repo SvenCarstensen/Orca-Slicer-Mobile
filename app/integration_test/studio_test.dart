@@ -87,6 +87,13 @@ void main() {
       await tester.pumpAndSettle();
       await binding.takeScreenshot('studio-preview');
       await capture('preview');
+      c.setPreviewLayer(c.toolpath!.layers.length - 1);
+      await tester.tap(find.text('3D'));
+      await tester.tap(find.text('Bis zur Schicht'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await binding.takeScreenshot('studio-preview-3d');
+      await capture('preview3d');
       c.setTab(2);
       await tester.pumpAndSettle();
       expect(

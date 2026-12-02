@@ -74,6 +74,6 @@ target_link_libraries(libslic3r PUBLIC
   "-framework Foundation" "-framework ModelIO" "-framework CoreFoundation" "-framework CoreText" iconv)
 target_link_directories(libslic3r PUBLIC "${CMAKE_INSTALL_PREFIX}/lib")
 set_source_files_properties("${LIBDIR}/libslic3r/PrintConfig.cpp" "${LIBDIR}/libslic3r/PresetBundle.cpp" PROPERTIES COMPILE_OPTIONS "-fno-vectorize")
-add_library(PlateBambuBridge STATIC BambuBridge.cpp WorkspaceBridge.cpp NanoSVG.cpp)
+add_library(PlateBambuBridge STATIC BambuBridge.cpp WorkspaceBridge.cpp NanoSVG.cpp TextGeometry.mm)
 target_link_libraries(PlateBambuBridge PUBLIC libslic3r)
 target_include_directories(PlateBambuBridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

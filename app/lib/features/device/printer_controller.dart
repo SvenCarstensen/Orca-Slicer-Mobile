@@ -8,6 +8,7 @@ import '../../services/workspace_engine.dart';
 class PrinterController extends ChangeNotifier {
   final api = const WorkspaceEngine(entry: 'bs_network');
   Map<String, dynamic> state = {};
+  Map<String, String>? _lan;
   List<Map<String, dynamic>> files = [];
   String? error, model;
   String message = 'Keine Verbindung';
@@ -63,6 +64,12 @@ class PrinterController extends ChangeNotifier {
         'code': code.trim(),
         'ca': ca.path,
       });
+      _lan = {
+        'host': host.trim(),
+        'serial': serial.trim(),
+        'code': code.trim(),
+        'ca': ca.path,
+      };
       model = printer;
       _connectingSince = DateTime.now();
       _timer?.cancel();
@@ -101,9 +108,15 @@ class PrinterController extends ChangeNotifier {
     await _run('Verbindung getrennt', () async {
       await api.call({'operation': 'disconnect'});
       state = {};
+      _lan = null;
       files = [];
     });
   }
+
+  Future<void> control(Map<String, Object?> options) =>
+      _run('Gerätebefehl gesendet — Druckerrückmeldung beachten', () async {
+        await api.call({'operation': 'control', ...options});
+      });
 
   Future<void> command(String command) => _run('Befehl gesendet', () async {
     await api.call({'operation': 'command', 'command': command});
@@ -116,7 +129,7 @@ class PrinterController extends ChangeNotifier {
     String path,
     String name, {
     required bool start,
-    required int? amsSlot,
+    required List<int> amsMapping,
     required bool leveling,
   }) => _run(
     start
@@ -125,8 +138,8 @@ class PrinterController extends ChangeNotifier {
     () async {
       final options = {
         'name': name,
-        'useAms': amsSlot != null,
-        'amsMapping': amsSlot == null ? <int>[] : [amsSlot],
+        'useAms': amsMapping.isNotEmpty && amsMapping.every((s) => s >= 0),
+        'amsMapping': amsMapping,
         'bedLeveling': leveling,
       };
       final uploaded = await api.call({
@@ -143,6 +156,37 @@ class PrinterController extends ChangeNotifier {
       }
     },
   );
+
+  Map<String, String> cameraParameters(String mode) {
+    final lan = _lan;
+    if (lan == null) return {};
+    final rtsp =
+        mode == 'rtsps' ||
+        (mode == 'auto' &&
+            [
+              'X1',
+              'X2',
+              'P2',
+              'P3',
+              'H2',
+              'H3',
+            ].any((s) => model?.contains(s) ?? false));
+    final query = Uri(
+      queryParameters: {
+        'port': rtsp ? '322' : '6000',
+        'user': 'bblp',
+        'passwd': lan['code']!,
+        'device': lan['serial']!,
+      },
+    ).query;
+    return {
+      'url': rtsp
+          ? 'bambu:///rtsps___${lan['host']}:322/streaming/live/1?$query'
+          : 'bambu:///local/${lan['host']}?$query',
+      'ca': lan['ca']!,
+    };
+  }
+
   Future<void> cancel() async {
     if (_used) await api.call({'operation': 'cancel'});
   }
@@ -154,6 +198,7 @@ class PrinterController extends ChangeNotifier {
       await cancel();
       await api.call({'operation': 'disconnect'});
       state = {};
+      _lan = null;
       message = 'Verbindung nach Hintergrundwechsel getrennt';
     } catch (e) {
       error = e.toString();

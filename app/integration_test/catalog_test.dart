@@ -50,13 +50,32 @@ void main() {
     expect((schema['fields'] as List).length, greaterThan(300));
     final stl = File('${dir.path}/cube.stl');
     await stl.writeAsBytes(MeshData.demo().toBinaryStl(1, 0, 256));
+    final multi =
+        jsonDecode(await File('${dir.path}/p1s.json').readAsString())
+            as Map<String, dynamic>;
+    multi['filament_diameter'] = ['1.75', '1.75'];
+    multi['filament_colour'] = ['#00FF00', '#0000FF'];
+    multi['filament_settings_id'] = List.filled(
+      2,
+      (multi['filament_settings_id'] as List).first,
+    );
+    final multiProfile = File('${dir.path}/multi-profile.json');
+    await multiProfile.writeAsString(jsonEncode(multi));
     final project = '${dir.path}/test.3mf';
     await api.call({
       'operation': 'project',
       'path': project,
-      'profile': '${dir.path}/p1s.json',
+      'profile': multiProfile.path,
       'objects': [
-        {'path': stl.path, 'name': 'Round-trip cube'},
+        {
+          'path': stl.path,
+          'name': 'Round-trip cube',
+          'filament': 2,
+          'layerRanges': [
+            [0, 5, .1],
+            [5, 20, .2],
+          ],
+        },
       ],
     });
     final loaded = await api.call({
@@ -65,6 +84,11 @@ void main() {
       'directory': '${dir.path}/imported',
     });
     expect(loaded['objects'], isNotEmpty);
+    expect(loaded['objects'][0]['settings']['extruder'], '2');
+    expect(loaded['objects'][0]['layerRanges'], [
+      [0, 5, .1],
+      [5, 20, .2],
+    ]);
     final preview = await api.call({
       'operation': 'preview',
       'path': '${dir.path}/p1s.gcode',
