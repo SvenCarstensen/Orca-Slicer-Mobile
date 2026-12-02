@@ -19,7 +19,7 @@ runner.build_configurations.each do |config|
   config.build_settings['SWIFT_VERSION'] = '5.0'
   if ARGV.include?('--link-engine')
     config.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '"$(PROJECT_DIR)/../../Build/$(PLATFORM_NAME)/libPlateBambu.a"',
-      '-Wl,-u,_bs_job_create,-u,_bs_job_destroy,-u,_bs_job_run,-u,_bs_job_progress,-u,_bs_job_cancel,-u,_bs_job_error,-u,_bs_job_result,-u,_bs_engine_version',
+      '-Wl,-u,_bs_job_create,-u,_bs_job_destroy,-u,_bs_job_run,-u,_bs_job_progress,-u,_bs_job_cancel,-u,_bs_job_error,-u,_bs_job_result,-u,_bs_engine_version,-u,_bs_workspace,-u,_bs_network',
       '-lc++', '-lz', '-liconv', '-framework', 'ModelIO', '-framework', 'CoreText', '-framework', 'Accelerate']
   end
 end

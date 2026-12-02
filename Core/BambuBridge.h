@@ -11,6 +11,8 @@ extern "C" {
 #endif
 typedef struct BSJob BSJob;
 BS_API const char* bs_engine_version(void);
+// JSON workspace request; response is thread-local until the next call on that thread.
+BS_API const char* bs_workspace(const char* request);
 BS_API BSJob* bs_job_create(void);
 // Run on a worker isolate. Coordinates are millimetres in printer bed space.
 // The buffers must remain valid until this synchronous function returns.

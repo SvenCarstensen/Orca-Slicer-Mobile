@@ -1,12 +1,65 @@
-enum PrinterProfile {
-  p1s('Bambu Lab P1S', 'p1s', 256, 256),
-  x1c('Bambu Lab X1 Carbon', 'x1c', 256, 256),
-  a1('Bambu Lab A1', 'a1', 256, 256),
-  a1mini('Bambu Lab A1 mini', 'a1mini', 180, 180);
+part 'generated_printers.dart';
 
-  final String label, id;
-  final double bed, height;
-  const PrinterProfile(this.label, this.id, this.bed, this.height);
+class PrinterProfile {
+  final String label, id, presetName;
+  final double bed, height, depth, nozzle, defaultLayer;
+  final int extruders;
+  const PrinterProfile(
+    this.label,
+    this.id,
+    this.bed,
+    this.height, [
+    double? depth,
+    this.nozzle = .4,
+    this.extruders = 1,
+    this.presetName = '',
+    this.defaultLayer = .2,
+  ]) : depth = depth ?? bed;
+  static const p1s = PrinterProfile(
+    'Bambu Lab P1S',
+    'p1s',
+    256,
+    256,
+    256,
+    .4,
+    1,
+    'Bambu Lab P1S 0.4 nozzle',
+  );
+  static const x1c = PrinterProfile(
+    'Bambu Lab X1 Carbon',
+    'x1c',
+    256,
+    256,
+    256,
+    .4,
+    1,
+    'Bambu Lab X1 Carbon 0.4 nozzle',
+  );
+  static const a1 = PrinterProfile(
+    'Bambu Lab A1',
+    'a1',
+    256,
+    256,
+    256,
+    .4,
+    1,
+    'Bambu Lab A1 0.4 nozzle',
+  );
+  static const a1mini = PrinterProfile(
+    'Bambu Lab A1 mini',
+    'a1mini',
+    180,
+    180,
+    180,
+    .4,
+    1,
+    'Bambu Lab A1 mini 0.4 nozzle',
+  );
+  static List<PrinterProfile> get values => _allPrinters;
+  @override
+  bool operator ==(Object other) => other is PrinterProfile && other.id == id;
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class PrintSettings {

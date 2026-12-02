@@ -21,7 +21,7 @@ final class MetalViewport: NSObject, FlutterPlatformView {
         channel = FlutterMethodChannel(name: "plate_studio/viewport/\(id)", binaryMessenger: messenger)
         super.init()
         metalView.isOpaque = true
-        metalView.clearColor = MTLClearColor(red: 0.09, green: 0.14, blue: 0.13, alpha: 1)
+        metalView.clearColor = MTLClearColor(red: 0.28, green: 0.29, blue: 0.31, alpha: 1)
         metalView.depthStencilPixelFormat = .depth32Float
         metalView.colorPixelFormat = .bgra8Unorm
         metalView.preferredFramesPerSecond = 30
@@ -47,6 +47,7 @@ final class MetalViewport: NSObject, FlutterPlatformView {
             case "setMesh": renderer.update(call.arguments as? [String: Any] ?? [:], replaceMesh: true)
             case "setTransform": renderer.update(call.arguments as? [String: Any] ?? [:], replaceMesh: false)
             case "resetCamera": renderer.resetCamera()
+            case "setCamera": renderer.setCamera(call.arguments as? String ?? "iso")
             default: result(FlutterMethodNotImplemented); return
             }
             self.metalView.setNeedsDisplay(); result(nil)
@@ -76,7 +77,7 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
     let depth: MTLDepthStencilState
     var meshBuffer: MTLBuffer?, bedBuffer: MTLBuffer?, gridBuffer: MTLBuffer?
     var meshCount = 0, gridCount = 0
-    var scale: Float = 1, rotation: Float = 0, bed: Float = 256
+    var scale: Float = 1, rotation: Float = 0, bed: Float = 256, bedDepth: Float = 256
     var yaw: Float = 0.65, pitch: Float = 0.75, distance: Float = 450
     var modelHeight: Float = 0
 
@@ -115,7 +116,8 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
         scale = (args["scale"] as? NSNumber)?.floatValue ?? scale
         rotation = ((args["rotation"] as? NSNumber)?.floatValue ?? 0) * .pi / 180
         let newBed = (args["bed"] as? NSNumber)?.floatValue ?? bed
-        if newBed != bed { bed = newBed; rebuildBed() }
+        let newDepth = (args["depth"] as? NSNumber)?.floatValue ?? newBed
+        if newBed != bed || newDepth != bedDepth { bed = newBed; bedDepth = newDepth; rebuildBed() }
         guard replaceMesh else { return }
         meshBuffer = nil; meshCount = 0; modelHeight = 0
         guard let data = (args["vertices"] as? FlutterStandardTypedData)?.data, !data.isEmpty,
@@ -139,23 +141,37 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
         meshCount = vertices.count; meshBuffer = buffer(vertices)
         resetCamera()
     }
-    func resetCamera() { yaw = 0.65; pitch = 0.75; distance = bed*1.65 }
+    var viewportAspect: Float = 1
+    func resetCamera() { yaw = 0.65; pitch = 0.75; distance = max(bed,bedDepth)*2.1 / min(1,max(0.25,viewportAspect)) }
+    func setCamera(_ name: String) {
+        switch name {
+        case "top": yaw = 0; pitch = 1.569
+        case "front": yaw = 0; pitch = 0.05
+        case "rear": yaw = .pi; pitch = 0.05
+        case "left": yaw = -.pi/2; pitch = 0.05
+        case "right": yaw = .pi/2; pitch = 0.05
+        default: resetCamera()
+        }
+    }
     func orbit(dx: Float, dy: Float) { yaw -= dx*0.008; pitch = min(1.48,max(0.10,pitch+dy*0.008)) }
     func zoom(_ factor: Float) { if factor > 0 { distance = min(1800,max(35,distance/factor)) } }
     private func buffer(_ vertices: [MeshVertex]) -> MTLBuffer? {
         vertices.withUnsafeBytes { b in guard let p = b.baseAddress else { return nil }; return device.makeBuffer(bytes: p, length: b.count, options: .storageModeShared) }
     }
     private func rebuildBed() {
-        let h = bed/2
-        let a = SIMD3<Float>(-h,-0.05,-h), b = SIMD3<Float>(h,-0.05,-h), c = SIMD3<Float>(h,-0.05,h), d = SIMD3<Float>(-h,-0.05,h)
-        bedBuffer = buffer([a,c,b,a,d,c].map { MeshVertex(position: SIMD4($0,1), normal: SIMD4(0,1,0,0)) })
+        let h = bed/2, d = bedDepth/2
+        let a = SIMD3<Float>(-h,-0.05,-d), b = SIMD3<Float>(h,-0.05,-d), c = SIMD3<Float>(h,-0.05,d), last = SIMD3<Float>(-h,-0.05,d)
+        bedBuffer = buffer([a,c,b,a,last,c].map { MeshVertex(position: SIMD4($0,1), normal: SIMD4(0,1,0,0)) })
         var grid = [MeshVertex]()
         func line(_ p: SIMD3<Float>, _ q: SIMD3<Float>) { for v in [p,q] { grid.append(MeshVertex(position: SIMD4(v,1), normal: SIMD4(0,1,0,0))) } }
-        for i in stride(from: -h, through: h, by: 10) { line(SIMD3(i,0.05,-h),SIMD3(i,0.05,h)); line(SIMD3(-h,0.05,i),SIMD3(h,0.05,i)) }
-        line(SIMD3(h,0.05,-h),SIMD3(h,0.05,h)); line(SIMD3(-h,0.05,h),SIMD3(h,0.05,h))
+        for i in stride(from: -h, through: h, by: 10) { line(SIMD3(i,0.05,-d),SIMD3(i,0.05,d)) }
+        for i in stride(from: -d, through: d, by: 10) { line(SIMD3(-h,0.05,i),SIMD3(h,0.05,i)) }
+        line(SIMD3(h,0.05,-d),SIMD3(h,0.05,d)); line(SIMD3(-h,0.05,d),SIMD3(h,0.05,d))
         gridCount = grid.count; gridBuffer = buffer(grid)
     }
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        if size.height > 0 { viewportAspect = Float(size.width/size.height); resetCamera() }
+    }
     func draw(in view: MTKView) {
         guard view.drawableSize.height > 0, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let command = queue.makeCommandBuffer(), let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return }
@@ -169,8 +185,8 @@ private final class PlateRenderer: NSObject, MTKViewDelegate {
             encoder.setVertexBuffer(b, offset: 0, index: 0); encoder.setVertexBytes(&u, length: MemoryLayout<SceneUniforms>.stride, index: 1)
             encoder.drawPrimitives(type: type, vertexStart: 0, vertexCount: count)
         }
-        draw(bedBuffer,count:6,type:.triangle,model:matrix_identity_float4x4,color:SIMD4(0.18,0.24,0.20,1))
-        draw(gridBuffer,count:gridCount,type:.line,model:matrix_identity_float4x4,color:SIMD4(0.28,0.37,0.30,1))
+        draw(bedBuffer,count:6,type:.triangle,model:matrix_identity_float4x4,color:SIMD4(0.35,0.36,0.38,1))
+        draw(gridBuffer,count:gridCount,type:.line,model:matrix_identity_float4x4,color:SIMD4(0.48,0.49,0.52,1))
         let c = cos(rotation)*scale, s = sin(rotation)*scale
         let model = simd_float4x4(columns:(SIMD4(c,0,-s,0), SIMD4(0,scale,0,0), SIMD4(s,0,c,0), SIMD4(0,0.1,0,1)))
         draw(meshBuffer,count:meshCount,type:.triangle,model:model,color:SIMD4(0.50,0.88,0.59,1))

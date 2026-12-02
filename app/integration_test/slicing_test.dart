@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:plate_studio/services/workspace_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:plate_studio/main.dart';
 import 'package:plate_studio/domain/mesh.dart';
 import 'package:plate_studio/domain/print_settings.dart';
 import 'package:plate_studio/services/slicer_engine.dart';
@@ -12,64 +13,12 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final gcode = <String, String>{};
   binding.reportData = {'gcode': gcode};
-  testWidgets(
-    'real Bambu engine slices the demo through the Flutter UI',
-    (tester) async {
-      await tester.pumpWidget(const PlateStudioApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mit Beispiel ausprobieren'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kalibrierwürfel.stl'), findsOneWidget);
-      await tester.tap(find.text('Platte slicen'));
-      final deadline = DateTime.now().add(const Duration(minutes: 3));
-      while (find.text('Exportieren').evaluate().isEmpty &&
-          DateTime.now().isBefore(deadline)) {
-        await tester.pump(const Duration(milliseconds: 250));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (find.text('Slicing fehlgeschlagen').evaluate().isNotEmpty) break;
-      }
-      expect(find.text('Exportieren'), findsOneWidget);
-      final dir = await getApplicationDocumentsDirectory();
-      final files = dir
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.gcode'))
-          .toList();
-      expect(files, isNotEmpty);
-      files.sort((a, b) => a.path.compareTo(b.path));
-      final text = await files.last.readAsString();
-      expect(text.length, greaterThan(10000));
-      expect(
-        RegExp(r'^G1 .*E', multiLine: true).allMatches(text).length,
-        greaterThan(100),
-      );
-      expect(text, contains('M104'));
-      expect(text, contains('M140'));
-      expect(
-        RegExp(r'\b(nan|inf)\b', caseSensitive: false).hasMatch(text),
-        isFalse,
-      );
-      gcode['p1s'] = text;
-      expect(
-        dir.listSync().where((f) => f.path.endsWith('.partial.gcode')),
-        isEmpty,
-      );
-      await tester.pumpAndSettle();
-      await binding.takeScreenshot('ipad-sliced-plate');
-      // Editing after export must invalidate the old G-code and re-enable controls.
-      if (find.text('0°').evaluate().isNotEmpty) {
-        await tester.tap(find.text('0°'));
-        await tester.pumpAndSettle();
-        expect(find.text('45°'), findsOneWidget);
-        expect(find.text('Exportieren'), findsNothing);
-      }
-    },
-    timeout: const Timeout(Duration(minutes: 5)),
-  );
-
-  for (final printer in PrinterProfile.values.where(
-    (p) => p != PrinterProfile.p1s,
-  )) {
+  for (final printer in [
+    PrinterProfile.p1s,
+    PrinterProfile.x1c,
+    PrinterProfile.a1,
+    PrinterProfile.a1mini,
+  ]) {
     testWidgets(
       '${printer.label} exports with its actual upstream profile',
       (tester) async {
@@ -98,6 +47,23 @@ void main() {
         );
         expect(text, contains(printer.label));
         gcode[printer.id] = text;
+        if (printer == PrinterProfile.p1s) {
+          final desktop = File('${dir.path}/desktop-header.gcode');
+          await desktop.writeAsString(
+            text.replaceFirst('; Bambu Studio for iPad ', '; BambuStudio '),
+          );
+          final preview = '${dir.path}/desktop-preview.json';
+          await const WorkspaceEngine().call({
+            'operation': 'preview',
+            'path': desktop.path,
+            'output': preview,
+          });
+          expect(
+            (jsonDecode(await File(preview).readAsString())['layers'] as List)
+                .length,
+            greaterThan(10),
+          );
+        }
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );

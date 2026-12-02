@@ -5,6 +5,7 @@
 #include <exception>
 #include <nlohmann/json.hpp>
 #include <os/log.h>
+thread_local std::string bs_latest_error;
 namespace Slic3r {
 static std::atomic<unsigned> verbosity{1};
 void set_logging_level(unsigned n) { verbosity = n; }
@@ -35,7 +36,7 @@ void write_json(std::ostream& os, const nlohmann::json& j) { os << Desensitize::
 void write_failed(std::ostream& os) noexcept { try { os << "<not logged>"; } catch (...) {} }
 std::string kv_failed(std::string_view k) noexcept { try { return std::string(k)+"=<not logged> "; } catch (...) { return {}; } }
 LogStream::LogStream(LogLevel l, const char*, int, const char*) : m_level(l) {}
-LogStream::~LogStream() { try { os_log(OS_LOG_DEFAULT, "%{private}s", m_buf.str().c_str()); } catch (...) {} }
+LogStream::~LogStream() { try { if (int(m_level) >= 4) bs_latest_error = m_buf.str(); os_log(OS_LOG_DEFAULT, "%{private}s", m_buf.str().c_str()); } catch (...) {} }
 LogStream& LogStream::operator<<(std::ostream& (*f)(std::ostream&)) { m_buf << f; return *this; }
 }
 }

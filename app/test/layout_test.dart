@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plate_studio/main.dart';
+import 'package:plate_studio/features/studio/studio_controller.dart';
 
 void main() {
   for (final size in [
@@ -19,7 +20,9 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      await tester.pumpWidget(const PlateStudioApp());
+      final controller = StudioController();
+      await tester.runAsync(controller.initialize);
+      await tester.pumpWidget(PlateStudioApp(controller: controller));
       expect(find.text('Bambu Studio for iPad'), findsOneWidget);
       await tester.tap(find.text('Mit Beispiel ausprobieren'));
       await tester.pumpAndSettle();

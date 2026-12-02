@@ -12,6 +12,15 @@ Future<void> main() async {
       return true;
     },
     responseDataCallback: (data) async {
+      await Directory(
+        '${artifacts.path}/print-packages',
+      ).create(recursive: true);
+      final packages = data?['packages'] as Map<String, dynamic>? ?? {};
+      for (final entry in packages.entries) {
+        await File(
+          '${artifacts.path}/print-packages/${entry.key}.gcode.3mf',
+        ).writeAsBytes(base64Decode(entry.value as String));
+      }
       final gcode = data?['gcode'] as Map<String, dynamic>? ?? {};
       final sizes = <String, int>{};
       for (final entry in gcode.entries) {

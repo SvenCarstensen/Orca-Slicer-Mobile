@@ -8,6 +8,8 @@ import '../domain/mesh.dart';
 class ModelViewport extends StatefulWidget {
   final MeshData? mesh;
   final double scale, rotation, bed;
+  final double? depth;
+  final String camera;
   final int revision, cameraReset;
   const ModelViewport({
     super.key,
@@ -15,6 +17,8 @@ class ModelViewport extends StatefulWidget {
     required this.scale,
     required this.rotation,
     required this.bed,
+    this.depth,
+    this.camera = "iso",
     required this.revision,
     required this.cameraReset,
   });
@@ -30,6 +34,7 @@ class _ModelViewportState extends State<ModelViewport> {
     'scale': widget.scale,
     'rotation': widget.rotation,
     'bed': widget.bed,
+    'depth': widget.depth ?? widget.bed,
   };
   @override
   void didUpdateWidget(covariant ModelViewport oldWidget) {
@@ -38,14 +43,18 @@ class _ModelViewportState extends State<ModelViewport> {
       _send('setMesh', _parameters);
     } else if (widget.scale != oldWidget.scale ||
         widget.rotation != oldWidget.rotation ||
-        widget.bed != oldWidget.bed) {
+        widget.bed != oldWidget.bed ||
+        widget.depth != oldWidget.depth) {
       _send('setTransform', {
         'scale': widget.scale,
         'rotation': widget.rotation,
         'bed': widget.bed,
+        'depth': widget.depth ?? widget.bed,
       });
     }
-    if (widget.cameraReset != oldWidget.cameraReset) _send('resetCamera', null);
+    if (widget.cameraReset != oldWidget.cameraReset) {
+      _send('setCamera', widget.camera);
+    }
   }
 
   Future<void> _send(String method, Object? args) async {

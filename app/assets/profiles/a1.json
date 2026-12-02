@@ -1,5 +1,4 @@
 {
-  "name": "project_settings",
   "adaptive_layer_height": "0",
   "avoid_crossing_wall_includes_support": "0",
   "bottom_color_penetration_layers": "3",
@@ -982,5 +981,9 @@
   "fins_extrude_safe_temp": [
     "57"
   ],
+  "filament_ids": [
+    "GFA00"
+  ],
+  "name": "project_settings",
   "version": "02.09.02.62"
 }

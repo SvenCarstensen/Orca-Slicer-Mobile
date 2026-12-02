@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'features/plate/plate_screen.dart';
+import 'features/studio/studio_screen.dart';
+import 'features/studio/studio_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,6 +10,18 @@ void main() {
     yield LicenseEntryWithLineBreaks([
       'Bambu Studio / PrusaSlicer / Slic3r',
     ], await rootBundle.loadString('assets/licenses/BambuStudio-AGPL-3.0.txt'));
+    yield LicenseEntryWithLineBreaks(
+      ['Open Bamboo Networking — Alexey Cluster and contributors'],
+      await rootBundle.loadString(
+        'assets/licenses/OpenBambooNetworking-AGPL-3.0.txt',
+      ),
+    );
+    yield LicenseEntryWithLineBreaks(
+      ['OpenSSL / Eclipse Mosquitto / cJSON'],
+      await rootBundle.loadString(
+        'assets/licenses/Networking-Dependencies.txt',
+      ),
+    );
     yield LicenseEntryWithLineBreaks([
       'Native slicing dependencies',
     ], await rootBundle.loadString('assets/licenses/Native-Dependencies.txt'));
@@ -17,42 +30,42 @@ void main() {
 }
 
 class PlateStudioApp extends StatelessWidget {
-  const PlateStudioApp({super.key});
+  final StudioController? controller;
+  const PlateStudioApp({super.key, this.controller});
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Bambu Studio for iPad',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
+      brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff087f5b),
-        surface: const Color(0xfff5f7f5),
+        seedColor: const Color(0xff00ae42),
+        brightness: Brightness.dark,
+        surface: const Color(0xff2e2f34),
+        primary: const Color(0xff00ae42),
       ),
-      scaffoldBackgroundColor: const Color(0xfff0f3f0),
+      scaffoldBackgroundColor: const Color(0xff45464c),
       fontFamily: 'Helvetica Neue',
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xff087f5b),
-          minimumSize: const Size(44, 50),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          backgroundColor: const Color(0xff00ae42),
+          minimumSize: const Size(44, 42),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(44, 46),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          minimumSize: const Size(44, 42),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xff292a2f),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xffdce4dd)),
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: Color(0xff55565c)),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -60,6 +73,6 @@ class PlateStudioApp extends StatelessWidget {
         ),
       ),
     ),
-    home: const PlateScreen(),
+    home: StudioScreen(controller: controller),
   );
 }

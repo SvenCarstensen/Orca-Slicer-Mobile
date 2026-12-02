@@ -2,7 +2,7 @@ name: plate_studio
 description: "An offline iPad slicer using Flutter and the Bambu Studio engine."
 publish_to: 'none'
 
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.12.2
@@ -31,3 +31,4 @@ flutter:
   assets:
     - assets/profiles/
     - assets/licenses/
+    - assets/cert/
