@@ -1,0 +1,3 @@
+[submodule "Vendor/BambuStudio"]
+	path = Vendor/BambuStudio
+	url = https://github.com/bambulab/BambuStudio.git
