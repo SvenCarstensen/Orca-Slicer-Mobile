@@ -48,44 +48,44 @@ void main() {
           tool,
         );
         expect(find.byType(AlertDialog), findsNothing);
-        expect(find.byTooltip('Transformationswerte eingeben'), findsOneWidget);
+        expect(find.byTooltip('Enter transform values'), findsOneWidget);
         expect(c.revision, revision);
         expect(tester.takeException(), isNull);
       }
-      await tester.tap(find.byTooltip('Skalieren'));
+      await tester.tap(find.byTooltip('Scale'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<ModelViewport>(find.byType(ModelViewport)).transformTool,
         TransformTool.none,
       );
-      expect(find.byTooltip('Transformationswerte eingeben'), findsNothing);
+      expect(find.byTooltip('Enter transform values'), findsNothing);
     },
   );
   testWidgets(
     'focused rotation fields survive applying and closing the dialog',
     (tester) async {
       final c = await prepare(tester);
-      await tester.tap(find.byTooltip('Drehen'));
+      await tester.tap(find.byTooltip('Rotate'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Transformationswerte eingeben'));
+      await tester.tap(find.byTooltip('Enter transform values'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
         of: find.byType(AlertDialog),
         matching: find.byType(TextField),
       );
-      await tester.enterText(fields.at(0), 'ungültig');
-      await tester.tap(find.text('Übernehmen'));
+      await tester.enterText(fields.at(0), 'invalid');
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
-      expect(find.text('Bitte gültige Werte eingeben.'), findsOneWidget);
+      expect(find.text('Enter valid values.'), findsOneWidget);
       await tester.enterText(fields.at(0), '35,5');
       await tester.enterText(fields.at(1), '25');
-      await tester.tap(find.text('Übernehmen'));
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
       expect(c.selection!.rotation, [35.5, 25, 0]);
       expect(find.byType(AlertDialog), findsNothing);
       expect(tester.takeException(), isNull);
       await openMenu(tester);
-      expect(find.text('Automatisch ausrichten'), findsOneWidget);
+      expect(find.text('Auto orient'), findsOneWidget);
     },
   );
 
@@ -94,7 +94,7 @@ void main() {
     (tester) async {
       final c = await prepare(tester);
       await openMenu(tester);
-      await tester.tap(find.text('Alle auswählen'));
+      await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       final before = List.of(c.objects), ids = c.selectedIds;
       for (final tool in [
@@ -110,9 +110,9 @@ void main() {
         expect(viewport.transformTool, tool);
         expect(viewport.selectedIds, ids);
       }
-      await tester.tap(find.byTooltip('Transformationswerte eingeben'));
+      await tester.tap(find.byTooltip('Enter transform values'));
       await tester.pumpAndSettle();
-      expect(find.text('Skalieren · 2 Objekte'), findsOneWidget);
+      expect(find.text('Scale · 2 objects'), findsOneWidget);
       final fields = find.descendant(
         of: find.byType(AlertDialog),
         matching: find.byType(TextField),
@@ -120,7 +120,7 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tester.enterText(fields.at(i), '120');
       }
-      await tester.tap(find.text('Übernehmen'));
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
       expect(c.selectedIds, ids);
       expect(
@@ -153,24 +153,24 @@ void main() {
       c.selectPlate(0);
       await tester.pumpAndSettle();
       await openMenu(tester);
-      final first = tester.getRect(find.text('Alle auswählen'));
-      final last = tester.getRect(find.text('Schichtbeschriftungen anzeigen'));
+      final first = tester.getRect(find.text('Select all'));
+      final last = tester.getRect(find.text('Show layer labels'));
       expect(first.left, greaterThanOrEqualTo(0));
       expect(last.right, lessThanOrEqualTo(1032));
       expect(last.bottom, lessThanOrEqualTo(834));
-      await tester.tap(find.text('Alle auswählen'));
+      await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       expect(c.selectedIds.length, 2);
       await openMenu(tester);
-      await tester.tap(find.text('Alle zuklappen'));
+      await tester.tap(find.text('Collapse all'));
       await tester.pumpAndSettle();
-      expect(find.text('Kalibrierwürfel.stl'), findsNothing);
+      expect(find.text('Calibration-cube.stl'), findsNothing);
       await openMenu(tester);
-      await tester.tap(find.text('Alle aufklappen'));
+      await tester.tap(find.text('Expand all'));
       await tester.pumpAndSettle();
-      expect(find.text('Kalibrierwürfel.stl'), findsOneWidget);
+      expect(find.text('Calibration-cube.stl'), findsOneWidget);
       await openMenu(tester);
-      await tester.tap(find.text('Alle löschen'));
+      await tester.tap(find.text('Delete all'));
       await tester.pumpAndSettle();
       expect(c.objects, [other]);
       c.undo();
@@ -183,7 +183,7 @@ void main() {
     tester,
   ) async {
     final c = await prepare(tester);
-    await tester.tap(find.byTooltip('Druckplatte sperren'));
+    await tester.tap(find.byTooltip('Lock build plate'));
     await tester.pumpAndSettle();
     expect(c.plateLocked, isTrue);
     await openMenu(tester);
@@ -199,7 +199,7 @@ void main() {
       ),
     );
     expect(orient.enabled, isFalse);
-    await tester.tap(find.text('Entsperren'));
+    await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(c.plateLocked, isFalse);
     final revision = c.revision;
@@ -237,7 +237,7 @@ void main() {
     await tester.tap(find.byType(CheckedPopupMenuItem<String>));
     await tester.pumpAndSettle();
     expect(c.showLabels, isFalse);
-    await tester.tap(find.byTooltip('Platteneinstellungen'));
+    await tester.tap(find.byTooltip('Plate settings'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
@@ -246,19 +246,19 @@ void main() {
       ),
       'Werkzeugteile',
     );
-    await tester.tap(find.text('Anwenden'));
+    await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
     expect(c.plates, ['Werkzeugteile']);
     await openMenu(tester);
-    await tester.tap(find.text('Grundkörper hinzufügen'));
+    await tester.tap(find.text('Add primitive'));
     await tester.pumpAndSettle();
-    expect(find.text('Quader'), findsOneWidget);
-    expect(find.text('Kugel'), findsOneWidget);
-    expect(find.text('Zylinder'), findsOneWidget);
-    await tester.tap(find.text('Quader'));
+    expect(find.text('Cube'), findsOneWidget);
+    expect(find.text('Sphere'), findsOneWidget);
+    expect(find.text('Cylinder'), findsOneWidget);
+    await tester.tap(find.text('Cube'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Abbrechen'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

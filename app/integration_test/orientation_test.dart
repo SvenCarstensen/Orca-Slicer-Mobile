@@ -33,13 +33,13 @@ void main() {
       );
       c.demo();
       c.editObject(
-        name: 'Ausgeblendet',
+        name: 'Offgeblendet',
         printable: false,
         rotation: [10, 20, 30],
       );
       c.addPlate();
       c.demo();
-      c.editObject(name: 'Andere Platte', rotation: [20, 30, 40]);
+      c.editObject(name: 'Andere Plate', rotation: [20, 30, 40]);
       c.selectPlate(0);
       final before = List.of(c.objects);
       await c.autoOrient();
@@ -89,7 +89,7 @@ void main() {
       c.removeListener(cancelAfterFirst);
       expect(c.revision, cancelRevision);
       expect(c.objects, oriented);
-      expect(c.status, 'Ausrichten abgebrochen');
+      expect(c.status, 'Orientation cancelled');
 
       final project = await c.saveProject();
       expect(c.error, isNull);
@@ -112,7 +112,7 @@ void main() {
       c.editObject(name: 'Flach', scale: [1, 1, 0]);
       final invalid = List.of(c.objects), invalidRevision = c.revision;
       await c.autoOrient();
-      expect(c.error, contains('Volumen'));
+      expect(c.error, contains('solid 3D model'));
       expect(c.objects, invalid);
       expect(c.revision, invalidRevision);
       expect(c.busy, isFalse);

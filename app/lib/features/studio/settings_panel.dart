@@ -14,17 +14,17 @@ class SettingsPanel extends StatefulWidget {
 }
 
 class _SettingsPanelState extends State<SettingsPanel> {
-  String category = 'Qualität', query = '';
+  String category = 'Quality', query = '';
   bool advanced = true, objectMode = false;
   StudioController get c => widget.controller;
   static const tabs = [
-    'Qualität',
-    'Stärke',
-    'Geschwindigkeit',
-    'Stützen',
-    'Sonstiges',
+    'Quality',
+    'Strength',
+    'Speed',
+    'Supports',
+    'Other',
     'Filament',
-    'Drucker',
+    'Printer',
   ];
   String _category(Map<String, dynamic> f) {
     final k = f['key'] as String, cat = (f['category'] as String).toLowerCase();
@@ -33,7 +33,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         k.startsWith('machine') ||
         k.contains('printable') ||
         k.contains('bed_type')) {
-      return 'Drucker';
+      return 'Printer';
     }
     if (k.startsWith('filament') ||
         k.contains('temperature') ||
@@ -44,25 +44,25 @@ class _SettingsPanelState extends State<SettingsPanel> {
     if (k.startsWith('support') ||
         k == 'enable_support' ||
         cat.contains('support')) {
-      return 'Stützen';
+      return 'Supports';
     }
     if (k.contains('speed') || k.contains('accel') || cat.contains('speed')) {
-      return 'Geschwindigkeit';
+      return 'Speed';
     }
     if (k.contains('infill') ||
         k.contains('wall_loops') ||
         k.contains('shell') ||
         cat.contains('strength')) {
-      return 'Stärke';
+      return 'Strength';
     }
     if (k.contains('layer') ||
         k.contains('seam') ||
         k.contains('line_width') ||
         cat.contains('quality') ||
         k.contains('precision')) {
-      return 'Qualität';
+      return 'Quality';
     }
-    return 'Sonstiges';
+    return 'Other';
   }
 
   @override
@@ -114,7 +114,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 16),
               children: [
-                _heading('Drucker', Icons.print_outlined),
+                _heading('Printer', Icons.print_outlined),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: DropdownButtonFormField<PrinterProfile>(
@@ -143,11 +143,11 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Text(
-                    '${c.printer.bed.toInt()} × ${c.printer.depth.toInt()} × ${c.printer.height.toInt()} mm · ${c.printer.extruders} Extruder',
+                    '${c.printer.bed.toInt()} × ${c.printer.depth.toInt()} × ${c.printer.height.toInt()} mm · Extruders: ${c.printer.extruders}',
                     style: const TextStyle(fontSize: 11, color: Colors.white60),
                   ),
                 ),
-                _heading('Projektfilamente', Icons.adjust),
+                _heading('Project filaments', Icons.adjust),
                 for (var slot = 0; slot < c.filamentNames.length; slot++)
                   _preset(
                     '${slot + 1} · ${c.filamentNames[slot]}',
@@ -172,14 +172,14 @@ class _SettingsPanelState extends State<SettingsPanel> {
                       ),
                       if (c.filamentNames.length > 1)
                         IconButton(
-                          tooltip: 'Letztes Filament entfernen',
+                          tooltip: 'Remove last filament',
                           onPressed: c.busy ? null : c.removeLastFilament,
                           icon: const Icon(Icons.remove_circle_outline),
                         ),
                     ],
                   ),
                 ),
-                _heading('Prozess', Icons.tune),
+                _heading('Process', Icons.tune),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Wrap(
@@ -192,7 +192,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                         onSelected: (_) => setState(() => objectMode = false),
                       ),
                       ChoiceChip(
-                        label: const Text('Objekt'),
+                        label: const Text('Object'),
                         selected: objectMode,
                         onSelected: c.selection == null
                             ? null
@@ -202,7 +202,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Text(
-                            'Erweitert',
+                            'Advanced',
                             style: TextStyle(fontSize: 10),
                           ),
                           Switch(
@@ -223,7 +223,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     ),
                   ),
                 _preset(
-                  c.processName.isEmpty ? 'Prozess wählen' : c.processName,
+                  c.processName.isEmpty ? 'Select process' : c.processName,
                   c.processes,
                   false,
                 ),
@@ -232,7 +232,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   child: TextField(
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search, size: 18),
-                      hintText: 'Einstellungen suchen',
+                      hintText: 'Search settings',
                     ),
                     onChanged: (v) => setState(() => query = v),
                   ),
@@ -280,8 +280,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     padding: const EdgeInsets.all(20),
                     child: Text(
                       c.fields.isEmpty
-                          ? 'Profile werden geladen …'
-                          : 'Keine passenden Einstellungen.',
+                          ? 'Loading presets …'
+                          : 'No matching settings.',
                     ),
                   ),
                 for (final field in filtered) _field(field),
@@ -298,7 +298,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 const Icon(Icons.tune, size: 15, color: Colors.white54),
                 const SizedBox(width: 8),
                 Text(
-                  '${c.fields.length} Engine-Einstellungen',
+                  '${c.fields.length} engine settings',
                   style: const TextStyle(fontSize: 10, color: Colors.white54),
                 ),
               ],
@@ -350,9 +350,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
           ),
           const Icon(Icons.expand_more, size: 17),
           IconButton(
-            tooltip: filament
-                ? 'Filamentprofil speichern'
-                : 'Prozessprofil speichern',
+            tooltip: filament ? 'Save filament preset' : 'Save process preset',
             icon: const Icon(Icons.save_outlined, size: 18),
             onPressed: c.busy ? null : () => _savePreset(filament, slot),
           ),
@@ -363,14 +361,12 @@ class _SettingsPanelState extends State<SettingsPanel> {
   Future<void> _savePreset(bool filament, int slot) async {
     final controller = TextEditingController(
       text:
-          '${filament ? c.filamentNames[slot] : c.processName} · Eigenes Profil',
+          '${filament ? c.filamentNames[slot] : c.processName} · Custom preset',
     );
     final apply = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          filament ? 'Filamentprofil speichern' : 'Prozessprofil speichern',
-        ),
+        title: Text(filament ? 'Save filament preset' : 'Save process preset'),
         content: SizedBox(
           width: 420,
           child: TextField(
@@ -380,18 +376,18 @@ class _SettingsPanelState extends State<SettingsPanel> {
             decoration: const InputDecoration(
               labelText: 'Name',
               helperText:
-                  'Gleicher Name ersetzt das eigene Profil für diesen Drucker.',
+                  'Using the same name replaces the custom preset for this printer.',
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Abbrechen'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Speichern'),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -415,7 +411,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(filament ? 'Filamentprofil' : 'Prozessprofil'),
+          title: Text(filament ? 'Filament preset' : 'Process preset'),
           content: SizedBox(
             width: 580,
             height: 470,
@@ -425,7 +421,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   autofocus: true,
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search),
-                    hintText: 'Profil suchen',
+                    hintText: 'Search presets',
                   ),
                   onChanged: (v) => set(() => search = v),
                 ),
@@ -442,30 +438,30 @@ class _SettingsPanelState extends State<SettingsPanel> {
                           (e) => ListTile(
                             title: Text(e['name'] as String),
                             subtitle: e['user'] == true
-                                ? const Text('Eigenes Profil · auf diesem iPad')
+                                ? const Text('Custom preset · On this iPad')
                                 : null,
                             trailing: e['user'] == true
                                 ? IconButton(
-                                    tooltip: 'Eigenes Profil löschen',
+                                    tooltip: 'Delete custom preset',
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: () async {
                                       final remove = await showDialog<bool>(
                                         context: ctx,
                                         builder: (dialog) => AlertDialog(
                                           title: const Text(
-                                            'Benutzerprofil löschen?',
+                                            'Delete user preset?',
                                           ),
                                           content: Text(e['name'] as String),
                                           actions: [
                                             TextButton(
                                               onPressed: () =>
                                                   Navigator.pop(dialog),
-                                              child: const Text('Abbrechen'),
+                                              child: const Text('Cancel'),
                                             ),
                                             FilledButton(
                                               onPressed: () =>
                                                   Navigator.pop(dialog, true),
-                                              child: const Text('Löschen'),
+                                              child: const Text('Delete'),
                                             ),
                                           ],
                                         ),
@@ -495,7 +491,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Schließen'),
+              child: const Text('Close'),
             ),
           ],
         ),
@@ -569,7 +565,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
             child: modified
                 ? IconButton(
                     padding: EdgeInsets.zero,
-                    tooltip: 'Auf Profilwert zurücksetzen',
+                    tooltip: 'Reset to preset value',
                     onPressed: () => c.resetSetting(key, perObject: objectMode),
                     icon: const Icon(Icons.undo, size: 15),
                   )
@@ -639,7 +635,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -651,15 +647,13 @@ class _SettingsPanelState extends State<SettingsPanel> {
                       !number.isFinite ||
                       (f['min'] != null && number < (f['min'] as num)) ||
                       (f['max'] != null && number > (f['max'] as num))) {
-                    set(
-                      () => validation = 'Wert außerhalb des gültigen Bereichs',
-                    );
+                    set(() => validation = 'Value is outside the valid range');
                     return;
                   }
                 }
                 Navigator.pop(ctx, controller.text);
               },
-              child: const Text('Übernehmen'),
+              child: const Text('Apply'),
             ),
           ],
         ),

@@ -4,10 +4,10 @@ import 'mesh.dart';
 import 'scene.dart';
 
 enum TransformTool {
-  none('Auswahl'),
-  move('Verschieben'),
-  rotate('Drehen'),
-  scale('Skalieren');
+  none('Select'),
+  move('Move'),
+  rotate('Rotate'),
+  scale('Scale');
 
   final String label;
   const TransformTool(this.label);
@@ -113,7 +113,7 @@ void _validateDelta(TransformTool tool, List<double> delta) {
       (tool == TransformTool.scale && delta.any((v) => v < .01 || v > 100)) ||
       (tool == TransformTool.rotate && delta.any((v) => v.abs() > 3600)) ||
       (tool == TransformTool.move && delta.any((v) => v.abs() > 100000))) {
-    throw const FormatException('Ungültige Transformation.');
+    throw const FormatException('Invalid transformation.');
   }
 }
 
@@ -125,7 +125,7 @@ List<SceneObject> transformObjects(
   List<double> delta,
 ) {
   _validateDelta(tool, delta);
-  if (objects.isEmpty) throw const FormatException('Leere Auswahl.');
+  if (objects.isEmpty) throw const FormatException('Empty selection.');
   if (objects.length == 1 || tool == TransformTool.move) {
     return objects.map((o) => o.transformedBy(tool, delta)).toList();
   }
@@ -140,7 +140,7 @@ List<SceneObject> transformObjects(
   }
   final pivot = [for (var k = 0; k < 3; k++) (low[k] + high[k]) / 2];
   if (pivot.any((v) => !v.isFinite)) {
-    throw const FormatException('Ungültige Modellgrenzen.');
+    throw const FormatException('Invalid model bounds.');
   }
   final change = _rotation(delta);
   return objects.map((object) {
@@ -170,7 +170,7 @@ List<SceneObject> transformObjects(
     // the exact preview by applying S^-1 R^T D R S to a new local mesh. Original
     // buffers remain immutable for undo; ids, settings and rotation are retained.
     if (object.scale.any((v) => !v.isFinite || v.abs() < .0001)) {
-      throw const FormatException('Ungültige Modellskalierung.');
+      throw const FormatException('Invalid model scale.');
     }
     final matrix = [
       for (var i = 0; i < 9; i++)
@@ -187,7 +187,7 @@ List<SceneObject> transformObjects(
             matrix[k * 3 + 1] * source[i + 1] +
             matrix[k * 3 + 2] * source[i + 2];
         if (!vertices[i + k].isFinite) {
-          throw const FormatException('Modell zu groß.');
+          throw const FormatException('Model is too large.');
         }
         min[k] = math.min(min[k], vertices[i + k]);
         max[k] = math.max(max[k], vertices[i + k]);
@@ -214,7 +214,7 @@ SceneObject followParent(
   SceneObject after,
 ) {
   if (before.scale.any((v) => v.abs() < .0001)) {
-    throw const FormatException('Ungültige Hauptobjekt-Skalierung.');
+    throw const FormatException('Invalid parent object scale.');
   }
   final inverse = _transpose(_rotation(before.rotation)),
       next = _rotation(after.rotation);

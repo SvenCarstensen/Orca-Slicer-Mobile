@@ -77,9 +77,9 @@ class SlicerEngine {
     String output,
     void Function(double) onProgress,
   ) async {
-    if (_job != null) throw StateError('Ein Slicing-Auftrag läuft bereits.');
+    if (_job != null) throw StateError('A slicing job is already running.');
     final job = _bindings.create();
-    if (job == nullptr) throw StateError('Nicht genügend Arbeitsspeicher.');
+    if (job == nullptr) throw StateError('Not enough memory.');
     _job = job;
     final timer = Timer.periodic(
       const Duration(milliseconds: 150),

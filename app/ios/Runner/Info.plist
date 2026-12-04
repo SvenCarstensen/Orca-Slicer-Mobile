@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Direkte Verbindung zu deinen Bambu-Druckern für Status, Dateiübertragung und Drucksteuerung.</string>
+	<string>Connect directly to your Bambu printers for status, file uploads, and print control.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

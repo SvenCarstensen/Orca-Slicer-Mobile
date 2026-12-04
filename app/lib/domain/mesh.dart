@@ -13,9 +13,7 @@ class MeshData {
   static MeshData fromStl(Uint8List bytes, String name) {
     const maxTriangles = 600000;
     if (bytes.length > 100 * 1024 * 1024) {
-      throw const FormatException(
-        'Die STL-Datei darf höchstens 100 MB groß sein.',
-      );
+      throw const FormatException('The STL file must not exceed 100 MB.');
     }
     Float32List points;
     final data = ByteData.sublistView(bytes);
@@ -25,7 +23,7 @@ class MeshData {
     if (binary) {
       if (count > maxTriangles) {
         throw const FormatException(
-          'Das Modell überschreitet 600.000 Dreiecke. Bitte vorher vereinfachen.',
+          'The model exceeds 600,000 triangles. Simplify it before importing.',
         );
       }
       points = Float32List(count * 9);
@@ -43,11 +41,11 @@ class MeshData {
         text = utf8.decode(bytes);
       } on FormatException {
         throw const FormatException(
-          'Die binäre STL-Datei ist beschädigt oder unvollständig.',
+          'The binary STL file is damaged or incomplete.',
         );
       }
       if (!text.trimLeft().toLowerCase().startsWith('solid')) {
-        throw const FormatException('Keine gültige STL-Datei.');
+        throw const FormatException('Not a valid STL file.');
       }
       final values = <double>[];
       var facetVertices = 0;
@@ -59,32 +57,32 @@ class MeshData {
         switch (words.first.toLowerCase()) {
           case 'facet':
             if (inFacet) {
-              throw const FormatException('Ungültige STL-Flächenstruktur.');
+              throw const FormatException('Invalid STL face structure.');
             }
             inFacet = true;
             facetVertices = 0;
           case 'vertex':
             if (!inFacet || words.length != 4 || facetVertices >= 3) {
-              throw const FormatException('Ungültiges STL-Dreieck.');
+              throw const FormatException('Invalid STL triangle.');
             }
             values.addAll(words.skip(1).map(double.parse));
             facetVertices++;
           case 'endfacet':
             if (!inFacet || facetVertices != 3) {
-              throw const FormatException('Unvollständiges STL-Dreieck.');
+              throw const FormatException('Incomplete STL triangle.');
             }
             inFacet = false;
             facets++;
             if (facets > maxTriangles) {
               throw const FormatException(
-                'Das Modell überschreitet 600.000 Dreiecke.',
+                'The model exceeds 600,000 triangles.',
               );
             }
         }
       }
       if (inFacet || facets == 0 || values.length != facets * 9) {
         throw const FormatException(
-          'Die STL-Datei enthält keine vollständigen Dreiecke.',
+          'The STL file contains no complete triangles.',
         );
       }
       points = Float32List.fromList(values);
@@ -94,14 +92,14 @@ class MeshData {
 
   static MeshData normalize(String name, Float32List points) {
     if (points.isEmpty || points.length % 9 != 0) {
-      throw const FormatException('Leeres oder ungültiges Modell.');
+      throw const FormatException('Empty or invalid model.');
     }
     final low = List<double>.filled(3, double.infinity);
     final high = List<double>.filled(3, double.negativeInfinity);
     for (var i = 0; i < points.length; i++) {
       final value = points[i];
       if (!value.isFinite || value.abs() > 1000000) {
-        throw const FormatException('Ungültige Modellkoordinaten.');
+        throw const FormatException('Invalid model coordinates.');
       }
       final axis = i % 3;
       low[axis] = math.min(low[axis], value);
@@ -109,7 +107,7 @@ class MeshData {
     }
     final dimensions = List.generate(3, (i) => high[i] - low[i]);
     if (dimensions.any((v) => v < 0.0001)) {
-      throw const FormatException('Das Modell hat kein druckbares Volumen.');
+      throw const FormatException('The model has no printable volume.');
     }
     final origin = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]];
     for (var i = 0; i < points.length; i++) {
@@ -187,7 +185,7 @@ class MeshData {
       [3, 4, 7],
     ];
     return normalize(
-      'Kalibrierwürfel.stl',
+      'Calibration-cube.stl',
       Float32List.fromList([
         for (final f in faces)
           for (final v in f) ...p[v],

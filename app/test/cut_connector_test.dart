@@ -70,9 +70,9 @@ void main() {
       c.setCutConnectorType('dowel');
       c.addCutConnector();
       c.updateCutConnector(message(c, 1, [1, 0]));
-      expect(c.cutPlane!.connectorIssue, contains('überschneiden'));
+      expect(c.cutPlane!.connectorIssue, contains('overlap'));
       c.updateCutConnector(message(c, 1, [50, 0]));
-      expect(c.cutPlane!.connectorIssue, contains('vollständig'));
+      expect(c.cutPlane!.connectorIssue, contains('fully'));
       for (final extra in [
         {'index': -1},
         {
@@ -153,21 +153,21 @@ void main() {
           ..demo()
           ..beginCut();
         await tester.pumpWidget(PlateStudioApp(controller: c));
-        await tester.tap(find.text('Ohne Verbinder'));
+        await tester.tap(find.text('No connectors'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Steckstifte').last);
+        await tester.tap(find.text('Dowels').last);
         await tester.pumpAndSettle();
         expect(c.cutPlane!.tool, 'connector');
-        await tester.tap(find.byTooltip('Steckstift hinzufügen'));
+        await tester.tap(find.byTooltip('Add dowel'));
         await tester.pumpAndSettle();
         final before = c.cutPlane!.connectorPositions;
-        await tester.tap(find.text('Schnittoptionen'));
+        await tester.tap(find.text('Cut options'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Übernehmen'));
+        await tester.tap(find.text('Apply'));
         await tester.pumpAndSettle();
         expect(c.cutPlane!.connectorPositions, before);
         expect(c.objects.length, 1);
-        await tester.tap(find.byTooltip('Ausgewählten Steckstift entfernen'));
+        await tester.tap(find.byTooltip('Remove selected dowel'));
         await tester.pumpAndSettle();
         expect(c.cutPlane!.connectorPositions.length, 1);
         expect(tester.takeException(), isNull);

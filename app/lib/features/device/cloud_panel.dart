@@ -35,23 +35,23 @@ class CloudPanel extends StatelessWidget {
             const SizedBox(height: 10),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('Cloud-Druck einrichten'),
+              title: const Text('Set up cloud printing'),
               subtitle: Text(
                 cloud.signingReady
-                    ? 'Slicer-Dateien lokal geprüft'
-                    : 'Slicer-Zertifikat und Signaturschlüssel erforderlich',
+                    ? 'Slicer files checked locally'
+                    : 'Slicer certificate and signing key required',
               ),
               children: [
                 const Text(
-                  'Importiere zusammen slicer_cert.pem, slicer_key.pem und slicer_crl.pem. Die Dateien werden im Schlüsselbund dieses iPads gespeichert. Es werden keine Bambu-Slicer-Zugangsdaten mitgeliefert.',
+                  'Import slicer_cert.pem, slicer_key.pem, and slicer_crl.pem together. The files are stored in the keychain on this iPad. No Bambu slicer credentials are included.',
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Die lokale Prüfung bestätigt Format und Schlüsselzuordnung. Ob Bambu das Zertifikat für Cloud-Druck akzeptiert, entscheidet der Cloud-Dienst beim Senden.',
+                  'Local validation checks the format and key match. The cloud service decides whether to accept the certificate for cloud printing when a job is sent.',
                 ),
                 if (cloud.signingStatus['expires'] != null)
                   Text(
-                    'Zertifikat gültig bis ${cloud.signingStatus['expires']}',
+                    'Certificate valid until ${cloud.signingStatus['expires']}',
                   ),
                 if (cloud.signingStatus['reason'] != null)
                   Text(
@@ -70,13 +70,13 @@ class CloudPanel extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: cloud.busy ? null : cloud.importSigningFiles,
                       icon: const Icon(Icons.key),
-                      label: const Text('Slicer-Dateien importieren'),
+                      label: const Text('Import slicer files'),
                     ),
                     TextButton(
                       onPressed: cloud.busy || cloud.signingStatus.isEmpty
                           ? null
                           : cloud.removeSigning,
-                      child: const Text('Slicer-Dateien entfernen'),
+                      child: const Text('Remove slicer files'),
                     ),
                   ],
                 ),
@@ -84,7 +84,7 @@ class CloudPanel extends StatelessWidget {
             ),
             if (!cloud.loggedIn) ...[
               const Text(
-                'Melde dich direkt bei Bambu Lab an. Die Sitzung wird im Schlüsselbund dieses iPads gespeichert.',
+                'Sign in directly with Bambu Lab. Your session is stored in the keychain on this iPad.',
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -107,13 +107,13 @@ class CloudPanel extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: cloud.busy ? null : cloud.login,
                     icon: const Icon(Icons.login),
-                    label: const Text('Bei Bambu Lab anmelden'),
+                    label: const Text('Sign in with Bambu Lab'),
                   ),
                 ],
               ),
             ] else ...[
               Text(
-                '${cloud.name} · ${cloud.connection == "connected" ? "Cloud verbunden" : "Cloud getrennt"}',
+                '${cloud.name} · ${cloud.connection == "connected" ? "Cloud connected" : "Cloud disconnected"}',
               ),
               Wrap(
                 spacing: 12,
@@ -121,11 +121,11 @@ class CloudPanel extends StatelessWidget {
                   TextButton.icon(
                     onPressed: cloud.busy ? null : cloud.refreshDevices,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Drucker laden'),
+                    label: const Text('Load printers'),
                   ),
                   TextButton(
                     onPressed: cloud.busy ? null : cloud.logout,
-                    child: const Text('Abmelden'),
+                    child: const Text('Sign out'),
                   ),
                 ],
               ),
@@ -159,7 +159,7 @@ class CloudPanel extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            '${device['dev_product_name'] ?? ''} · $id\n${telemetry['gcode_state'] ?? (device['online'] == true ? 'Online' : 'Offline')} · ${telemetry['mc_percent'] ?? 0} % · Düse ${telemetry['nozzle_temper'] ?? '–'} °C',
+                            '${device['dev_product_name'] ?? ''} · $id\n${telemetry['gcode_state'] ?? (device['online'] == true ? 'Online' : 'Offline')} · ${telemetry['mc_percent'] ?? 0} % · Nozzle ${telemetry['nozzle_temper'] ?? '–'} °C',
                           ),
                           Wrap(
                             spacing: 12,
@@ -173,18 +173,18 @@ class CloudPanel extends StatelessWidget {
                                     ? null
                                     : () => onPrint!(device),
                                 icon: const Icon(Icons.cloud_upload_outlined),
-                                label: const Text('Über Cloud drucken'),
+                                label: const Text('Print via cloud'),
                               ),
                               TextButton(
                                 onPressed: () => onUseLan(device),
-                                child: const Text('LAN-Zugang übernehmen'),
+                                child: const Text('Use LAN credentials'),
                               ),
                             ],
                           ),
                           if (blocked != null || onPrint == null)
                             Text(
                               blocked ??
-                                  'Slice zuerst eine Druckplatte unter „Vorbereiten“.',
+                                  'Slice a build plate in “Prepare” first.',
                               style: const TextStyle(
                                 color: Colors.white60,
                                 fontSize: 12,
@@ -196,7 +196,7 @@ class CloudPanel extends StatelessWidget {
                   },
                 ),
               ExpansionTile(
-                title: const Text('Cloud-Druckverlauf'),
+                title: const Text('Cloud print history'),
                 onExpansionChanged: (open) {
                   if (open && !cloud.historyLoaded && !cloud.busy) {
                     cloud.loadHistory();
@@ -214,7 +214,7 @@ class CloudPanel extends StatelessWidget {
                     items: [
                       const DropdownMenuItem(
                         value: '',
-                        child: Text('Alle Drucker'),
+                        child: Text('All printers'),
                       ),
                       for (final d in cloud.devices)
                         DropdownMenuItem(
@@ -236,26 +236,26 @@ class CloudPanel extends StatelessWidget {
                             : Icons.print_outlined,
                       ),
                       title: Text(
-                        '${task['title'] ?? task['designTitle'] ?? 'Druckauftrag'}',
+                        '${task['title'] ?? task['designTitle'] ?? 'Print job'}',
                       ),
                       subtitle: Text(
                         '${task['deviceName'] ?? task['deviceId'] ?? ''} · ${task['startTime'] ?? ''}\n${switch (task['status']) {
-                          1 => 'Druck läuft',
-                          2 => 'Abgeschlossen',
-                          3 => 'Fehlgeschlagen',
-                          4 => 'Druck aktiv',
-                          _ => 'Status ${task['status'] ?? 'unbekannt'}',
+                          1 => 'Printing',
+                          2 => 'Completed',
+                          3 => 'Failed',
+                          4 => 'Print active',
+                          _ => 'Status ${task['status'] ?? 'unknown'}',
                         }}',
                       ),
                     ),
                   if (cloud.historyLoaded && cloud.history.isEmpty)
-                    const Text('Keine Druckaufträge gefunden.'),
+                    const Text('No print jobs found.'),
                   Wrap(
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       IconButton(
-                        tooltip: 'Vorherige Seite',
+                        tooltip: 'Previous page',
                         onPressed: cloud.busy || cloud.historyOffset == 0
                             ? null
                             : () => cloud.loadHistory(
@@ -267,10 +267,10 @@ class CloudPanel extends StatelessWidget {
                         icon: const Icon(Icons.chevron_left),
                       ),
                       Text(
-                        '${cloud.historyOffset + (cloud.history.isEmpty ? 0 : 1)}–${cloud.historyOffset + cloud.history.length} von ${cloud.historyTotal}',
+                        '${cloud.historyOffset + (cloud.history.isEmpty ? 0 : 1)}–${cloud.historyOffset + cloud.history.length} of ${cloud.historyTotal}',
                       ),
                       IconButton(
-                        tooltip: 'Nächste Seite',
+                        tooltip: 'Next page',
                         onPressed:
                             cloud.busy ||
                                 cloud.historyOffset + 20 >= cloud.historyTotal
@@ -286,14 +286,14 @@ class CloudPanel extends StatelessWidget {
                             : () => cloud.loadHistory(
                                 offset: cloud.historyOffset,
                               ),
-                        child: const Text('Aktualisieren'),
+                        child: const Text('Refresh'),
                       ),
                     ],
                   ),
                 ],
               ),
               const Text(
-                'Cloud-Druck überträgt die Druckdatei an Bambu. Das Livebild verwendet weiterhin die LAN-Verbindung.',
+                'Cloud printing uploads the print file to Bambu. Live camera viewing still uses the LAN connection.',
                 style: TextStyle(color: Colors.white60),
               ),
             ],
@@ -305,7 +305,7 @@ class CloudPanel extends StatelessWidget {
               ),
               TextButton(
                 onPressed: cloud.cancelPrint,
-                child: const Text('Übertragung abbrechen'),
+                child: const Text('Cancel transfer'),
               ),
             ] else if (cloud.busy)
               const LinearProgressIndicator(),
@@ -313,11 +313,11 @@ class CloudPanel extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 cloud.printMessage ??
-                    'Letzten Cloud-Auftrag „${cloud.pendingPrint!['name']}“ am Drucker ${cloud.pendingPrint!['deviceId']} prüfen. Ein erneutes Senden kann einen weiteren Druck starten.',
+                    'Check the last cloud job “${cloud.pendingPrint!['name']}” on printer ${cloud.pendingPrint!['deviceId']}. Sending again may start another print.',
               ),
               TextButton(
                 onPressed: cloud.busy ? null : cloud.acknowledgePrint,
-                child: const Text('Druckerstatus geprüft'),
+                child: const Text('Printer status checked'),
               ),
             ],
             if (cloud.error != null)

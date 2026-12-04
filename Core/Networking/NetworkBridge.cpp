@@ -36,7 +36,7 @@ std::string required(const json& r,const char* key) {
     return s;
 }
 void publish(const json& message) {
-    if(!session || !session->client->is_connected()) throw std::runtime_error("Drucker ist nicht verbunden.");
+    if(!session || !session->client->is_connected()) throw std::runtime_error("Printer is not connected.");
     int rc=session->client->publish("device/"+session->serial+"/request",message.dump(),1,false);
     if(rc) throw std::runtime_error(obn::mqtt::Client::err_str(rc));
 }
@@ -45,8 +45,8 @@ void connect(const json& r) {
     next->host=required(r,"host");next->serial=required(r,"serial");
     next->code=required(r,"code");next->ca=required(r,"ca");
     if(!std::regex_match(next->host,std::regex("[A-Za-z0-9.:-]+")) || !std::regex_match(next->serial,std::regex("[A-Za-z0-9_-]+")))
-        throw std::runtime_error("IP-Adresse oder Seriennummer ist ungültig.");
-    if(!std::filesystem::is_regular_file(next->ca)) throw std::runtime_error("Drucker-Zertifikat fehlt.");
+        throw std::runtime_error("Invalid IP address or serial number.");
+    if(!std::filesystem::is_regular_file(next->ca)) throw std::runtime_error("Printer certificate is missing.");
     next->ftpPort=r.value("ftpPort",990);
     if(next->ftpPort<1 || next->ftpPort>65535)throw std::runtime_error("Invalid FTPS port");
     session.reset();
@@ -92,28 +92,28 @@ json deviceControl(const json& r,const json& telemetry=json::object()) {
     } else if(action=="light") {
         section="system";body.update({{"command","ledctrl"},{"led_node","chamber_light"},{"led_mode",r.value("enabled",false)?"on":"off"},{"led_on_time",500},{"led_off_time",500},{"loop_times",1},{"interval_time",0}});
     } else if(action=="speed") {
-        int v=r.at("value");if(v<1||v>4)throw std::runtime_error("Ungültiger Druckmodus");
+        int v=r.at("value");if(v<1||v>4)throw std::runtime_error("Invalid print mode");
         body.update({{"command","print_speed"},{"param",std::to_string(v)}});
     } else if(action=="temperature") {
         auto heater=r.at("heater").get<std::string>();int v=r.at("value");
-        if((heater!="nozzle"&&heater!="bed")||v<0||v>(heater=="bed"?120:350))throw std::runtime_error("Ungültige Zieltemperatur");
+        if((heater!="nozzle"&&heater!="bed")||v<0||v>(heater=="bed"?120:350))throw std::runtime_error("Invalid target temperature");
         body.update({{"command","gcode_line"},{"param",std::string(heater=="bed"?"M140 S":"M104 S")+std::to_string(v)+"\n"}});
     } else if(action=="fan") {
-        int v=r.at("value"),index=r.at("index");if(v<0||v>100||index<1||index>3)throw std::runtime_error("Ungültige Lüftereinstellung");
+        int v=r.at("value"),index=r.at("index");if(v<0||v>100||index<1||index>3)throw std::runtime_error("Invalid fan setting");
         body.update({{"command","gcode_line"},{"param","M106 P"+std::to_string(index)+" S"+std::to_string((v*255+50)/100)+"\n"}});
     } else if(action=="calibration") {
-        int option=r.at("option");if(option<=0||(option&~14))throw std::runtime_error("Ungültige Kalibrierung");
+        int option=r.at("option");if(option<=0||(option&~14))throw std::runtime_error("Invalid calibration");
         body.update({{"command","calibration"},{"option",option}});
     } else if(action=="amsLoad" || action=="amsUnload" || action=="amsRfid" || action=="amsSettings") {
         const int ams=r.at("ams"), slot=r.value("slot",0);
-        if(ams<0 || ams>15 || slot<0 || slot>3)throw std::runtime_error("Ungültiger AMS-Steckplatz. Dieses AMS-Adressformat wird noch nicht unterstützt.");
+        if(ams<0 || ams>15 || slot<0 || slot>3)throw std::runtime_error("Invalid AMS slot. This AMS address format is not supported yet.");
         if(action=="amsRfid")body.update({{"command","ams_get_rfid"},{"ams_id",ams},{"slot_id",slot}});
         else if(action=="amsSettings")body.update({{"command","ams_user_setting"},{"ams_id",ams},{"startup_read_option",r.at("startup").get<bool>()},{"tray_read_option",r.at("insertion").get<bool>()},{"calibrate_remain_flag",r.at("remaining").get<bool>()}});
         else {
             int current=r.at("current"),target=r.at("temperature");
-            if(current<0 || current>350 || target<170 || target>320)throw std::runtime_error("Ungültige Filamentwechsel-Temperatur (170–320 °C).");
+            if(current<0 || current>350 || target<170 || target>320)throw std::runtime_error("Invalid filament change temperature (170–320 °C).");
             if(r.contains("extruder")) {
-                int extruder=r.at("extruder");if(extruder<0||extruder>1)throw std::runtime_error("Ungültiger Extruder");
+                int extruder=r.at("extruder");if(extruder<0||extruder>1)throw std::runtime_error("Invalid extruder");
                 body["extruder_id"]=extruder;
             }
             const bool unload=action=="amsUnload";
@@ -121,7 +121,7 @@ json deviceControl(const json& r,const json& telemetry=json::object()) {
         }
     } else if(action=="amsControl") {
         const auto v=r.at("value").get<std::string>();
-        if(v!="pause" && v!="resume" && v!="abort")throw std::runtime_error("Ungültiger AMS-Befehl");
+        if(v!="pause" && v!="resume" && v!="abort")throw std::runtime_error("Invalid AMS command");
         body.update({{"command","ams_control"},{"param",v}});
     } else if(action=="amsBackup") {
         body.update({{"command","print_option"},{"auto_switch_filament",r.at("enabled").get<bool>()}});
@@ -147,7 +147,7 @@ json execute(const json& r) {
             for(auto& d:devices) if(d.value("dev_id","")==data.value("dev_id","")) {d=data;return;}
             if(devices.size()<100)devices.push_back(data);
         });
-        if(!started)throw std::runtime_error("Druckersuche konnte nicht gestartet werden. Verwende die IP-Adresse.");
+        if(!started)throw std::runtime_error("Could not start printer discovery. Use the IP address.");
         return json::object();
     }
     if(op=="discovery_stop") {discovery.stop();return json::object();}
@@ -162,7 +162,7 @@ json execute(const json& r) {
         opts.file_path=required(r,"remote");opts.url=obn::print_job::build_ftp_url(opts.file_path);opts.md5="from_sd_card";
         return json::parse(obn::print_job::build_project_file_json(p,opts));
     }
-    if(!session || !session->client->is_connected())throw std::runtime_error("Drucker ist nicht verbunden.");
+    if(!session || !session->client->is_connected())throw std::runtime_error("Printer is not connected.");
     if(op=="control") {
         json telemetry;{std::lock_guard<std::mutex> l(stateMutex);telemetry=state["telemetry"].value("print",json::object());}
         publish(deviceControl(r,telemetry));return {{"sent",true}};
@@ -187,7 +187,7 @@ json execute(const json& r) {
         auto p=printParams(r);p.dev_ip=session->host;p.dev_id=session->serial;p.password=session->code;
         p.filename=required(r,"path");p.ftp_folder="/sdcard";
         if(!std::filesystem::is_regular_file(p.filename) || std::filesystem::file_size(p.filename)>512*1024*1024)
-            throw std::runtime_error("Druckdatei fehlt oder überschreitet 512 MB.");
+            throw std::runtime_error("Print file is missing or exceeds 512 MB.");
         // A repeated upload must not overwrite an existing printer file.
         auto storageParams=p;
         storageParams.project_name += "-" + std::to_string(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
@@ -197,11 +197,11 @@ json execute(const json& r) {
         int rc=obn::print_job::ftp_upload(p,remote,session->ca,[&error](int stage,int code,std::string info) {
             if(stage==BBL::PrintingStageERROR)error=info;else setState("progress",std::clamp(code/100.0,0.0,1.0));
         },[]{return cancelTransfer.load();},-1,total,&stored);
-        if(rc)throw std::runtime_error(cancelTransfer ? "Übertragung abgebrochen" : error);
+        if(rc)throw std::runtime_error(cancelTransfer ? "Transfer cancelled" : error);
         return {{"remote",stored},{"bytes",total}};
     }
     if(op=="print") {
-        if(cancelTransfer)throw std::runtime_error("Übertragung wurde abgebrochen.");
+        if(cancelTransfer)throw std::runtime_error("Transfer was cancelled.");
         auto p=printParams(r);obn::print_job::ProjectFileOpts opts;
         opts.file_path=required(r,"remote");opts.url=obn::print_job::build_ftp_url(opts.file_path);opts.md5="from_sd_card";
         publish(json::parse(obn::print_job::build_project_file_json(p,opts)));

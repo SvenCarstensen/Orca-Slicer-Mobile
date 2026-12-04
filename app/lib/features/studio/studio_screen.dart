@@ -69,7 +69,7 @@ class _StudioScreenState extends State<StudioScreen>
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Export fehlgeschlagen: $e')));
+        ).showSnackBar(SnackBar(content: Text('Export failed: $e')));
       }
     }
   }
@@ -181,7 +181,7 @@ class _StudioScreenState extends State<StudioScreen>
     child: Row(
       children: [
         PopupMenuButton<String>(
-          tooltip: 'Datei',
+          tooltip: 'File',
           icon: const Icon(Icons.menu, size: 22),
           onSelected: (v) async {
             switch (v) {
@@ -200,24 +200,24 @@ class _StudioScreenState extends State<StudioScreen>
             }
           },
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'new', child: Text('Neues Projekt')),
+            const PopupMenuItem(value: 'new', child: Text('New project')),
             const PopupMenuItem(
               value: 'import',
-              child: Text('Modelle / 3MF öffnen …'),
+              child: Text('Open models / 3MF …'),
             ),
             const PopupMenuItem(
               value: 'save',
-              child: Text('Projekt als 3MF speichern …'),
+              child: Text('Save project as 3MF …'),
             ),
             const PopupMenuItem(
               value: 'stl',
-              child: Text('Platte als STL exportieren …'),
+              child: Text('Export plate as STL …'),
             ),
-            const PopupMenuItem(value: 'gcode', child: Text('G-Code öffnen …')),
+            const PopupMenuItem(value: 'gcode', child: Text('Open G-code …')),
             const PopupMenuDivider(),
             const PopupMenuItem(
               value: 'about',
-              child: Text('Über Bambu Studio for iPad'),
+              child: Text('About Bambu Studio for iPad'),
             ),
           ],
         ),
@@ -239,12 +239,12 @@ class _StudioScreenState extends State<StudioScreen>
         ],
         const Spacer(),
         IconButton(
-          tooltip: 'Rückgängig',
+          tooltip: 'Undo',
           onPressed: c.canUndo ? c.undo : null,
           icon: const Icon(Icons.undo, size: 20),
         ),
         IconButton(
-          tooltip: 'Wiederholen',
+          tooltip: 'Redo',
           onPressed: c.canRedo ? c.redo : null,
           icon: const Icon(Icons.redo, size: 20),
         ),
@@ -262,11 +262,11 @@ class _StudioScreenState extends State<StudioScreen>
             child: Row(
               children: [
                 for (final (i, tab) in [
-                  (Icons.view_in_ar, 'Vorbereiten'),
-                  (Icons.layers_outlined, 'Vorschau'),
-                  (Icons.print_outlined, 'Gerät'),
-                  (Icons.folder_outlined, 'Projekt'),
-                  (Icons.tune, 'Kalibrierung'),
+                  (Icons.view_in_ar, 'Prepare'),
+                  (Icons.layers_outlined, 'Preview'),
+                  (Icons.print_outlined, 'Device'),
+                  (Icons.folder_outlined, 'Project'),
+                  (Icons.tune, 'Calibration'),
                 ].indexed)
                   InkWell(
                     onTap: () => c.setTab(i),
@@ -307,17 +307,17 @@ class _StudioScreenState extends State<StudioScreen>
     mainAxisSize: MainAxisSize.min,
     children: [
       if (c.slicing || c.orienting)
-        OutlinedButton(onPressed: c.cancel, child: const Text('Abbrechen'))
+        OutlinedButton(onPressed: c.cancel, child: const Text('Cancel'))
       else
         FilledButton.icon(
           onPressed: c.busy || c.plateObjects.where((o) => o.printable).isEmpty
               ? null
               : c.slice,
           icon: const Icon(Icons.layers, size: 16),
-          label: const Text('Platte slicen'),
+          label: const Text('Slice plate'),
         ),
       PopupMenuButton<String>(
-        tooltip: 'Weitere Slicing-Aktionen',
+        tooltip: 'More slicing actions',
         enabled: !c.busy,
         onSelected: (action) async {
           if (action == 'all') await c.sliceAll();
@@ -327,12 +327,12 @@ class _StudioScreenState extends State<StudioScreen>
           PopupMenuItem(
             value: 'all',
             enabled: c.objects.any((o) => o.printable),
-            child: const Text('Alle Platten slicen'),
+            child: const Text('Slice all plates'),
           ),
           PopupMenuItem(
             value: 'export',
             enabled: c.plateSlices.isNotEmpty,
-            child: Text('${c.plateSlices.length} fertige Platten exportieren'),
+            child: Text('Export ${c.plateSlices.length} completed plates'),
           ),
         ],
       ),
@@ -342,7 +342,7 @@ class _StudioScreenState extends State<StudioScreen>
             ? () => share(c.printPackage ?? c.output)
             : null,
         icon: const Icon(Icons.ios_share, size: 16),
-        label: const Text('Exportieren'),
+        label: const Text('Export'),
       ),
     ],
   );
@@ -357,23 +357,19 @@ class _StudioScreenState extends State<StudioScreen>
             children: [
               if (narrow)
                 _tool(
-                  'Einstellungen',
+                  'Settings',
                   Icons.tune,
                   () => scaffold.currentState!.openDrawer(),
                 ),
               _tool(
-                'Importieren',
+                'Import',
                 Icons.add_box_outlined,
                 c.busy ? null : c.importModels,
               ),
-              _tool(
-                'Beispielwürfel',
-                Icons.crop_square,
-                c.busy ? null : c.demo,
-              ),
+              _tool('Example cube', Icons.crop_square, c.busy ? null : c.demo),
               const SizedBox(width: 8),
               _tool(
-                'Mehrfachauswahl',
+                'Multi-select',
                 Icons.checklist,
                 c.busy
                     ? null
@@ -384,7 +380,7 @@ class _StudioScreenState extends State<StudioScreen>
               ),
               _selectionTools(),
               _tool(
-                'Verschieben',
+                'Move',
                 Icons.open_with,
                 !c.hasSelection || c.busy
                     ? null
@@ -392,7 +388,7 @@ class _StudioScreenState extends State<StudioScreen>
                 selected: transformTool == TransformTool.move,
               ),
               _tool(
-                'Drehen',
+                'Rotate',
                 Icons.rotate_right,
                 !c.hasSelection || c.busy
                     ? null
@@ -400,7 +396,7 @@ class _StudioScreenState extends State<StudioScreen>
                 selected: transformTool == TransformTool.rotate,
               ),
               _tool(
-                'Skalieren',
+                'Scale',
                 Icons.aspect_ratio,
                 !c.hasSelection || c.busy
                     ? null
@@ -409,7 +405,7 @@ class _StudioScreenState extends State<StudioScreen>
               ),
               if (transformTool != TransformTool.none)
                 _tool(
-                  'Transformationswerte eingeben',
+                  'Enter transform values',
                   Icons.edit_note,
                   !c.hasSelection || c.busy
                       ? null
@@ -433,54 +429,54 @@ class _StudioScreenState extends State<StudioScreen>
                         ),
                 ),
               _tool(
-                'Auf Druckplatte ablegen',
+                'Drop to bed',
                 Icons.vertical_align_bottom,
                 !c.hasSelection || c.busy ? null : c.ground,
               ),
               _tool(
-                'Spiegeln X',
+                'Mirror X',
                 Icons.flip,
                 c.selection == null || c.busy ? null : () => c.mirror(0),
               ),
               _tool(
-                'Duplizieren',
+                'Duplicate',
                 Icons.copy_all_outlined,
                 !c.hasSelection || c.busy ? null : c.duplicate,
               ),
               _tool(
-                'Automatisch anordnen',
+                'Auto arrange',
                 Icons.grid_view,
                 c.busy || c.plateLocked || c.plateObjects.isEmpty
                     ? null
                     : c.arrange,
               ),
               _tool(
-                'Löschen',
+                'Delete',
                 Icons.delete_outline,
                 !c.hasSelection || c.busy ? null : c.remove,
               ),
               PopupMenuButton<String>(
-                tooltip: 'Modellwerkzeuge',
+                tooltip: 'Model tools',
                 icon: const Icon(Icons.handyman_outlined),
                 enabled: !c.busy,
                 onSelected: _geometry,
                 itemBuilder: (_) => [
                   for (final entry in {
-                    'cube': 'Quader hinzufügen',
-                    'cylinder': 'Zylinder hinzufügen',
-                    'sphere': 'Kugel hinzufügen',
-                    'text': 'Text hinzufügen',
-                    'cut': 'Schneiden',
-                    'advancedCut': 'Erweiterter Schnitt / Steckverbinder',
-                    'volume': 'Zusatzvolumen hinzufügen / bearbeiten',
-                    'paint': 'Modell bemalen',
-                    'layers': 'Variable Schichthöhen',
-                    'adaptive': 'Adaptive Schichthöhen',
-                    'simplify': 'Modell vereinfachen',
-                    'split': 'In Teile zerlegen',
-                    'union': 'Vereinigung',
-                    'difference': 'Differenz',
-                    'intersection': 'Schnittmenge',
+                    'cube': 'Add cube',
+                    'cylinder': 'Add cylinder',
+                    'sphere': 'Add sphere',
+                    'text': 'Add text',
+                    'cut': 'Cut',
+                    'advancedCut': 'Advanced cut / connectors',
+                    'volume': 'Add / edit volume',
+                    'paint': 'Paint model',
+                    'layers': 'Variable layer heights',
+                    'adaptive': 'Adaptive layer heights',
+                    'simplify': 'Simplify model',
+                    'split': 'Split into parts',
+                    'union': 'Union',
+                    'difference': 'Difference',
+                    'intersection': 'Intersection',
                   }.entries)
                     PopupMenuItem(
                       value: entry.key,
@@ -497,7 +493,7 @@ class _StudioScreenState extends State<StudioScreen>
                 ],
               ),
               PopupMenuButton<String>(
-                tooltip: 'Kamera',
+                tooltip: 'Camera',
                 icon: const Icon(Icons.view_in_ar, size: 21),
                 onSelected: (v) => setState(() {
                   camera = v;
@@ -505,12 +501,12 @@ class _StudioScreenState extends State<StudioScreen>
                 }),
                 itemBuilder: (_) => [
                   for (final v in {
-                    'iso': 'Isometrisch',
-                    'top': 'Oben',
-                    'front': 'Vorne',
-                    'rear': 'Hinten',
-                    'left': 'Links',
-                    'right': 'Rechts',
+                    'iso': 'Isometric',
+                    'top': 'Top',
+                    'front': 'Front',
+                    'rear': 'Back',
+                    'left': 'Left',
+                    'right': 'Right',
                   }.entries)
                     PopupMenuItem(value: v.key, child: Text(v.value)),
                 ],
@@ -583,17 +579,17 @@ class _StudioScreenState extends State<StudioScreen>
                     ),
                     child: Text(
                       (c.selectedIds.length > 1
-                              ? '${c.selectedIds.length} Objekte · '
+                              ? '${c.selectedIds.length} objects · '
                               : '') +
                           switch (transformTool) {
                             TransformTool.move =>
-                              'Verschieben · X/Y/Z-Griffe ziehen',
+                              'Move · Drag the X/Y/Z handles',
                             TransformTool.rotate =>
-                              'Drehen · Achsenringe ziehen',
+                              'Rotate · Drag the axis rings',
                             _ =>
                               c.selectedIds.length > 1
-                                  ? 'Skalieren · Druckerachsen · Weiß: proportional'
-                                  : 'Skalieren · lokale Achsen · Weiß: proportional',
+                                  ? 'Scale · Printer axes · White: uniform'
+                                  : 'Scale · Local axes · White: uniform',
                           },
                       style: const TextStyle(
                         fontSize: 12,
@@ -625,7 +621,7 @@ class _StudioScreenState extends State<StudioScreen>
                     ),
                   ActionChip(
                     avatar: const Icon(Icons.add, size: 15),
-                    label: const Text('Platte'),
+                    label: const Text('Plate'),
                     onPressed: c.busy ? null : c.addPlate,
                   ),
                 ],
@@ -678,7 +674,7 @@ class _StudioScreenState extends State<StudioScreen>
                           child: Row(
                             children: [
                               const Text(
-                                'Objekte',
+                                'Objects',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -823,39 +819,31 @@ class _StudioScreenState extends State<StudioScreen>
         ),
         constraints: const BoxConstraints(minWidth: 260, maxWidth: 290),
         items: [
-          item('selectAll', 'Alle auswählen', enabled: hasObjects),
-          item('deleteAll', 'Alle löschen', enabled: hasObjects),
-          item('arrange', 'Anordnen', enabled: hasObjects && !c.plateLocked),
-          item('orient', 'Automatisch ausrichten', enabled: c.canAutoOrient),
-          item('expand', 'Alle aufklappen', enabled: hasObjects),
-          item('collapse', 'Alle zuklappen', enabled: hasObjects),
-          item(
-            'deletePlate',
-            'Druckplatte löschen',
-            enabled: c.plates.length > 1,
-          ),
-          item(
-            'movePlate',
-            'Druckplatte verschieben',
-            enabled: c.plates.length > 1,
-          ),
+          item('selectAll', 'Select all', enabled: hasObjects),
+          item('deleteAll', 'Delete all', enabled: hasObjects),
+          item('arrange', 'Arrange', enabled: hasObjects && !c.plateLocked),
+          item('orient', 'Auto orient', enabled: c.canAutoOrient),
+          item('expand', 'Expand all', enabled: hasObjects),
+          item('collapse', 'Collapse all', enabled: hasObjects),
+          item('deletePlate', 'Delete plate', enabled: c.plates.length > 1),
+          item('movePlate', 'Move plate', enabled: c.plates.length > 1),
           const PopupMenuDivider(),
           const PopupMenuItem(
             value: 'primitive',
             height: 44,
             child: Row(
               children: [
-                Expanded(child: Text('Grundkörper hinzufügen')),
+                Expanded(child: Text('Add primitive')),
                 Icon(Icons.chevron_right, size: 18),
               ],
             ),
           ),
-          item('lock', c.plateLocked ? 'Entsperren' : 'Sperren'),
-          item('rename', 'Plattenname bearbeiten'),
+          item('lock', c.plateLocked ? 'Unlock' : 'Lock'),
+          item('rename', 'Edit plate name'),
           CheckedPopupMenuItem(
             value: 'labels',
             checked: c.showLabels,
-            child: const Text('Schichtbeschriftungen anzeigen'),
+            child: const Text('Show layer labels'),
           ),
         ],
       );
@@ -901,12 +889,12 @@ class _StudioScreenState extends State<StudioScreen>
       context: context,
       position: _menuPosition(point),
       items: [
-        const PopupMenuItem(value: 'back', child: Text('‹ Plattenmenü')),
+        const PopupMenuItem(value: 'back', child: Text('‹ Plate menu')),
         const PopupMenuDivider(),
         for (final entry in {
-          'cube': 'Quader',
-          'sphere': 'Kugel',
-          'cylinder': 'Zylinder',
+          'cube': 'Cube',
+          'sphere': 'Sphere',
+          'cylinder': 'Cylinder',
           'text': 'Text',
         }.entries)
           PopupMenuItem(value: entry.key, child: Text(entry.value)),
@@ -929,9 +917,7 @@ class _StudioScreenState extends State<StudioScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(
-            renameOnly ? 'Plattenname bearbeiten' : 'Platteneinstellungen',
-          ),
+          title: Text(renameOnly ? 'Edit plate name' : 'Plate settings'),
           content: SizedBox(
             width: 380,
             child: Column(
@@ -943,7 +929,7 @@ class _StudioScreenState extends State<StudioScreen>
                   autofocus: renameOnly,
                   maxLength: 80,
                   decoration: InputDecoration(
-                    labelText: 'Plattenname',
+                    labelText: 'Plate name',
                     errorText: error,
                   ),
                 ),
@@ -951,10 +937,10 @@ class _StudioScreenState extends State<StudioScreen>
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
-                      'Automatisches Anordnen und Ausrichten sperren',
+                      'Lock automatic arrangement and orientation',
                     ),
                     subtitle: const Text(
-                      'Manuelles Verschieben bleibt möglich.',
+                      'Objects can still be moved manually.',
                     ),
                     value: locked,
                     onChanged: (v) => set(() => locked = v),
@@ -965,17 +951,17 @@ class _StudioScreenState extends State<StudioScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
                 if (name.trim().isEmpty) {
-                  set(() => error = 'Bitte einen Namen eingeben.');
+                  set(() => error = 'Enter a name.');
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Anwenden'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -994,7 +980,7 @@ class _StudioScreenState extends State<StudioScreen>
     final destination = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Druckplatte verschieben'),
+        title: const Text('Move plate'),
         children: [
           for (var i = 0; i < c.plates.length; i++)
             SimpleDialogOption(
@@ -1026,14 +1012,14 @@ class _StudioScreenState extends State<StudioScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Variable Schichthöhen'),
+          title: const Text('Variable layer heights'),
           content: SizedBox(
             width: 420,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Eine Zeile pro Bereich: von Z; bis Z; Schichthöhe (mm). Außerhalb gilt die Prozesseinstellung. Leere Eingabe entfernt alle Bereiche.',
+                  'One line per range: from Z; to Z; layer height (mm). The process settings apply outside these ranges. Leave empty to remove all ranges.',
                 ),
                 TextField(
                   controller: text,
@@ -1054,7 +1040,7 @@ class _StudioScreenState extends State<StudioScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -1077,11 +1063,11 @@ class _StudioScreenState extends State<StudioScreen>
                 } catch (e) {
                   set(
                     () => error =
-                        'Bitte aufsteigende Bereiche und gültige Schichthöhen eingeben.',
+                        'Enter ascending ranges and valid layer heights.',
                   );
                 }
               },
-              child: const Text('Anwenden'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -1125,7 +1111,7 @@ class _StudioScreenState extends State<StudioScreen>
     final boolean = ['union', 'difference', 'intersection'].contains(action);
     final choices = c.plateObjects.where((o) => o.id != object?.id).toList();
     if (boolean && choices.isEmpty) {
-      c.error = 'Für diese Operation wird ein zweites Objekt benötigt.';
+      c.error = 'This operation requires a second object.';
       c.notifyListeners();
       return;
     }
@@ -1144,14 +1130,14 @@ class _StudioScreenState extends State<StudioScreen>
         builder: (ctx, set) => AlertDialog(
           title: Text(
             {
-              'cube': 'Quader',
-              'sphere': 'Kugel',
-              'cylinder': 'Zylinder',
-              'text': 'Extrudierter Text',
-              'cut': 'Horizontal schneiden',
-              'union': 'Vereinigung',
-              'difference': 'Ausgewähltes Objekt minus …',
-              'intersection': 'Schnittmenge',
+              'cube': 'Cube',
+              'sphere': 'Sphere',
+              'cylinder': 'Cylinder',
+              'text': 'Extruded text',
+              'cut': 'Horizontal cut',
+              'union': 'Union',
+              'difference': 'Subtract from selected object …',
+              'intersection': 'Intersection',
             }[action]!,
           ),
           content: SizedBox(
@@ -1186,8 +1172,8 @@ class _StudioScreenState extends State<StudioScreen>
                     ),
                     decoration: InputDecoration(
                       labelText: action == 'text'
-                          ? 'Schriftgröße (mm)'
-                          : 'Breite / Durchmesser (mm)',
+                          ? 'Font size (mm)'
+                          : 'Width / diameter (mm)',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1198,7 +1184,7 @@ class _StudioScreenState extends State<StudioScreen>
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Höhe / Extrusion (mm)',
+                        labelText: 'Height / extrusion (mm)',
                       ),
                     ),
                 ],
@@ -1209,12 +1195,12 @@ class _StudioScreenState extends State<StudioScreen>
                       decimal: true,
                     ),
                     decoration: const InputDecoration(
-                      labelText: 'Z der Schnittebene (mm)',
+                      labelText: 'Cut plane Z (mm)',
                     ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Beide Teile bleiben erhalten. Anschließend auflegen und anordnen.',
+                    'Both parts are kept. Then lay them flat and arrange them.',
                   ),
                 ],
                 if (error != null)
@@ -1228,7 +1214,7 @@ class _StudioScreenState extends State<StudioScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -1239,12 +1225,12 @@ class _StudioScreenState extends State<StudioScreen>
                   height.text,
                   cut.text,
                 ].any((s) => parse(s) == null || !parse(s)!.isFinite)) {
-                  set(() => error = 'Bitte gültige Zahlen eingeben.');
+                  set(() => error = 'Enter valid numbers.');
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Anwenden'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -1275,7 +1261,7 @@ class _StudioScreenState extends State<StudioScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(group ? "$title · ${ids.length} Objekte" : title),
+          title: Text(group ? "$title · ${ids.length} objects" : title),
           content: SizedBox(
             width: 370,
             child: Column(
@@ -1285,7 +1271,7 @@ class _StudioScreenState extends State<StudioScreen>
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
                     child: Text(
-                      'Relative Änderung um die gemeinsame Mitte, entlang der Druckerachsen.',
+                      'Relative change around the shared center, along the printer axes.',
                     ),
                   ),
                 for (var i = 0; i < 3; i++)
@@ -1300,9 +1286,9 @@ class _StudioScreenState extends State<StudioScreen>
                       ),
                       decoration: InputDecoration(
                         labelText:
-                            '${['X', 'Y', 'Z'][i]} ${title == 'Skalieren'
+                            '${['X', 'Y', 'Z'][i]} ${title == 'Scale'
                                 ? '%'
-                                : title == 'Drehen'
+                                : title == 'Rotate'
                                 ? '°'
                                 : 'mm'}',
                       ),
@@ -1316,7 +1302,7 @@ class _StudioScreenState extends State<StudioScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -1328,16 +1314,16 @@ class _StudioScreenState extends State<StudioScreen>
                       v == null ||
                       !v.isFinite ||
                       v.abs() > 100000 ||
-                      (title == 'Skalieren' &&
+                      (title == 'Scale' &&
                           (group ? v < 1 || v > 10000 : v.abs() < .01)) ||
-                      (group && title == 'Drehen' && v.abs() > 3600),
+                      (group && title == 'Rotate' && v.abs() > 3600),
                 )) {
-                  set(() => error = 'Bitte gültige Werte eingeben.');
+                  set(() => error = 'Enter valid values.');
                   return;
                 }
                 Navigator.pop(ctx, values.cast<double>());
               },
-              child: const Text('Übernehmen'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -1357,9 +1343,9 @@ class _StudioScreenState extends State<StudioScreen>
               : result,
           revision,
         );
-      } else if (title == 'Verschieben') {
+      } else if (title == 'Move') {
         c.editObject(position: result);
-      } else if (title == 'Drehen') {
+      } else if (title == 'Rotate') {
         c.editObject(rotation: result);
       } else {
         c.editObject(scale: result.map((v) => v / 100).toList());
@@ -1376,7 +1362,7 @@ class _StudioScreenState extends State<StudioScreen>
     final save = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Objekteigenschaften'),
+        title: const Text('Object properties'),
         content: SizedBox(
           width: 400,
           child: Column(
@@ -1394,7 +1380,7 @@ class _StudioScreenState extends State<StudioScreen>
                     DropdownMenuItem(value: i, child: Text(c.plates[i])),
                 ],
                 onChanged: (v) => plate = v!,
-                decoration: const InputDecoration(labelText: 'Druckplatte'),
+                decoration: const InputDecoration(labelText: 'Build plate'),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
@@ -1416,7 +1402,7 @@ class _StudioScreenState extends State<StudioScreen>
 
               const SizedBox(height: 16),
               Text(
-                '${object.mesh.triangleCount} Dreiecke · ${object.mesh.dimensions.map((v) => v.toStringAsFixed(1)).join(' × ')} mm',
+                '${object.mesh.triangleCount} triangles · ${object.mesh.dimensions.map((v) => v.toStringAsFixed(1)).join(' × ')} mm',
               ),
             ],
           ),
@@ -1424,11 +1410,11 @@ class _StudioScreenState extends State<StudioScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Übernehmen'),
+            child: const Text('Apply'),
           ),
         ],
       ),
@@ -1455,7 +1441,7 @@ class _StudioScreenState extends State<StudioScreen>
           OutlinedButton.icon(
             onPressed: c.busy ? null : c.importModels,
             icon: const Icon(Icons.folder_open),
-            label: const Text('Öffnen'),
+            label: const Text('Open'),
           ),
           const SizedBox(width: 8),
           FilledButton.icon(
@@ -1463,12 +1449,12 @@ class _StudioScreenState extends State<StudioScreen>
                 ? null
                 : () async => share(await c.saveProject()),
             icon: const Icon(Icons.save_outlined),
-            label: const Text('3MF speichern'),
+            label: const Text('Save 3MF'),
           ),
         ],
       ),
       const SizedBox(height: 24),
-      Text('${c.plates.length} Druckplatten · ${c.objects.length} Objekte'),
+      Text('${c.plates.length} build plates · ${c.objects.length} objects'),
       const SizedBox(height: 16),
       Wrap(
         spacing: 12,
@@ -1476,22 +1462,22 @@ class _StudioScreenState extends State<StudioScreen>
           OutlinedButton.icon(
             onPressed: c.busy ? null : c.sliceAll,
             icon: const Icon(Icons.layers),
-            label: const Text('Alle Platten slicen'),
+            label: const Text('Slice all plates'),
           ),
           OutlinedButton.icon(
             onPressed: c.busy || c.plateSlices.isEmpty ? null : _sharePlates,
             icon: const Icon(Icons.ios_share),
-            label: const Text('Fertige Platten exportieren'),
+            label: const Text('Export completed plates'),
           ),
           OutlinedButton(
             onPressed: c.busy ? null : c.importUserPresets,
-            child: const Text('Benutzerprofile importieren'),
+            child: const Text('Import user presets'),
           ),
           OutlinedButton(
             onPressed: c.busy || c.userPresets.isEmpty
                 ? null
                 : () async => share(await c.exportUserPresets()),
-            child: const Text('Benutzerprofile exportieren'),
+            child: const Text('Export user presets'),
           ),
         ],
       ),
@@ -1501,7 +1487,7 @@ class _StudioScreenState extends State<StudioScreen>
             initiallyExpanded: true,
             title: Text(c.plates[i]),
             subtitle: Text(
-              '${c.objects.where((o) => o.plate == i).length} Objekte${c.plateSlices.containsKey(i) ? ' · Druckdatei bereit' : ''}',
+              '${c.objects.where((o) => o.plate == i).length} objects${c.plateSlices.containsKey(i) ? ' · Print file ready' : ''}',
             ),
             children: [
               for (final o in c.objects.where((o) => o.plate == i))
@@ -1526,7 +1512,7 @@ class _StudioScreenState extends State<StudioScreen>
                             c.selectPlate(i);
                             c.setTab(0);
                           },
-                    child: const Text('Bearbeiten'),
+                    child: const Text('Edit'),
                   ),
                   if (c.plateSlices.containsKey(i))
                     TextButton(
@@ -1536,7 +1522,7 @@ class _StudioScreenState extends State<StudioScreen>
                               c.selectPlate(i);
                               c.setTab(1);
                             },
-                      child: const Text('Vorschau'),
+                      child: const Text('Preview'),
                     ),
                   if (c.plates.length > 1)
                     TextButton(
@@ -1546,7 +1532,7 @@ class _StudioScreenState extends State<StudioScreen>
                               c.selectPlate(i);
                               c.removePlate();
                             },
-                      child: const Text('Platte entfernen'),
+                      child: const Text('Remove plate'),
                     ),
                 ],
               ),
@@ -1556,7 +1542,7 @@ class _StudioScreenState extends State<StudioScreen>
       OutlinedButton.icon(
         onPressed: c.busy ? null : c.addPlate,
         icon: const Icon(Icons.add),
-        label: const Text('Druckplatte hinzufügen'),
+        label: const Text('Add build plate'),
       ),
     ],
   );
@@ -1565,16 +1551,16 @@ class _StudioScreenState extends State<StudioScreen>
     padding: const EdgeInsets.all(28),
     children: [
       const Text(
-        'Kalibrierung',
+        'Calibration',
         style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 20),
       Card(
         child: ListTile(
           leading: const Icon(Icons.straighten, color: studioGreen),
-          title: const Text('Maßhaltigkeit'),
+          title: const Text('Dimensional accuracy'),
           subtitle: const Text(
-            '30-mm-Würfel hinzufügen und mit dem gewählten Druckprofil slicen.',
+            'Add a 30 mm cube and slice it with the selected print profile.',
           ),
           trailing: FilledButton(
             onPressed: c.busy
@@ -1583,13 +1569,13 @@ class _StudioScreenState extends State<StudioScreen>
                     c.demo();
                     c.setTab(0);
                   },
-            child: const Text('Modell hinzufügen'),
+            child: const Text('Add model'),
           ),
         ),
       ),
       const SizedBox(height: 20),
       const Text(
-        'Noch nicht portiert: automatische Durchflussdynamik, Durchflussrate und die geräteabhängigen Kalibrierabläufe der Desktop-Version. Die erweiterten Slicer-Einstellungen sind im Prozessbereich zugänglich.',
+        'Not yet ported: automatic flow dynamics, flow rate, and device-specific desktop calibration workflows. Advanced slicer settings are available in the Process panel.',
         style: TextStyle(color: Colors.white60),
       ),
     ],
@@ -1613,7 +1599,7 @@ class _StudioScreenState extends State<StudioScreen>
           children: [
             if (MediaQuery.sizeOf(context).width < 780 && c.selectedTab < 2)
               IconButton(
-                tooltip: 'Einstellungen',
+                tooltip: 'Settings',
                 onPressed: () => scaffold.currentState!.openDrawer(),
                 icon: const Icon(Icons.tune),
               ),
@@ -1627,7 +1613,7 @@ class _StudioScreenState extends State<StudioScreen>
             if (MediaQuery.sizeOf(context).width < 1080) _sliceButtons(),
             if (MediaQuery.sizeOf(context).width >= 1080)
               Text(
-                '${c.plateObjects.length} Objekte · Platte ${c.activePlate + 1}',
+                'Objects: ${c.plateObjects.length} · Plate ${c.activePlate + 1}',
                 style: const TextStyle(fontSize: 11, color: Colors.white38),
               ),
           ],
@@ -1638,8 +1624,8 @@ class _StudioScreenState extends State<StudioScreen>
   void _about() => showAboutDialog(
     context: context,
     applicationName: 'Bambu Studio for iPad',
-    applicationVersion: '0.3 · Community-Version',
+    applicationVersion: '0.3 · Community version',
     applicationLegalese:
-        'Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nKein offizielles Produkt von Bambu Lab.',
+        'Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nNot an official Bambu Lab product.',
   );
 }

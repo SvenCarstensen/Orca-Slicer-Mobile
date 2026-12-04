@@ -20,7 +20,7 @@ final class CameraSurface: UIView {
         super.init(frame: frame); backgroundColor = .black
         video.videoGravity = .resizeAspect; layer.addSublayer(video)
         picture.contentMode = .scaleAspectFit; addSubview(picture)
-        status.textColor = .white; status.textAlignment = .center; status.numberOfLines = 0; status.text = "Kamera wird verbunden …"; addSubview(status)
+        status.textColor = .white; status.textAlignment = .center; status.numberOfLines = 0; status.text = "Connecting camera …"; addSubview(status)
     }
     required init?(coder: NSCoder) { fatalError() }
     override func layoutSubviews() { super.layoutSubviews(); video.frame = bounds; picture.frame = bounds; status.frame = bounds.insetBy(dx: 20, dy: 20) }
@@ -65,7 +65,7 @@ final class CameraSurface: UIView {
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary] { attachments.first?[kCMSampleAttachmentKey_DisplayImmediately] = true }
         if video.status == .failed { video.flush() }
         video.enqueue(sample); acceptedFrames += 1
-        status.text = video.status == .failed ? "Das Kamerabild konnte nicht dekodiert werden. Erneut verbinden." : nil
+        status.text = video.status == .failed ? "Could not decode the camera image. Reconnect." : nil
     }
 }
 final class CameraWorker {
@@ -84,7 +84,7 @@ final class CameraWorker {
                 var bytes: UnsafePointer<UInt8>?, length: Int32 = 0, format: Int32 = 0
                 let result = bs_camera_read(handle, &bytes, &length, &format)
                 if result == 0, let bytes { frame(Data(bytes: bytes, count: Int(length)), format == 1) }
-                else if result != 2 { if self.active() { failed("Kameraverbindung unterbrochen. Erneut verbinden.") }; break }
+                else if result != 2 { if self.active() { failed("Camera connection interrupted. Reconnect.") }; break }
                 if result == 2 { Thread.sleep(forTimeInterval: 0.015) }
             }
         }

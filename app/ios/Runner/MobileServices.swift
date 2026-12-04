@@ -16,7 +16,7 @@ final class MobileServices: NSObject {
             guard let self else { return }
             switch call.method {
             case "cloudLogin":
-                guard self.login == nil else { result(FlutterError(code: "busy", message: "Anmeldung bereits geöffnet", details: nil)); return }
+                guard self.login == nil else { result(FlutterError(code: "busy", message: "Sign-in is already open", details: nil)); return }
                 let region = (call.arguments as? [String: Any])?["region"] as? String ?? "GLOBAL"
                 let callbackBase = (call.arguments as? [String: Any])?["callbackBase"] as? String ?? ""
                 let controller = CloudLoginController(region: region, callbackBase: callbackBase) { [weak self] payload in
@@ -25,7 +25,7 @@ final class MobileServices: NSObject {
                 }
                 self.login = controller
                 let host = self.presenter ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
-                guard let host else { self.login = nil; result(FlutterError(code: "window", message: "Anmeldefenster nicht verfügbar", details: nil)); return }
+                guard let host else { self.login = nil; result(FlutterError(code: "window", message: "Sign-in window is unavailable", details: nil)); return }
                 host.present(UINavigationController(rootViewController: controller), animated: true)
             case "cloudFinish":
                 self.login?.finish(call.arguments as? String); result(nil)
@@ -38,18 +38,18 @@ final class MobileServices: NSObject {
                     let status = SecItemCopyMatching(query as CFDictionary, &item)
                     if status == errSecItemNotFound { result(nil) }
                     else if status == errSecSuccess, let data = item as? Data { result(String(data: data, encoding: .utf8)) }
-                    else { result(FlutterError(code: "keychain", message: "Anmeldedaten konnten nicht gelesen werden", details: status)) }
+                    else { result(FlutterError(code: "keychain", message: "Could not read credentials", details: status)) }
                 } else if call.method.hasSuffix("Delete") {
                     let status = SecItemDelete(query as CFDictionary)
                     if status == errSecSuccess || status == errSecItemNotFound { result(nil) }
-                    else { result(FlutterError(code: "keychain", message: "Anmeldedaten konnten nicht gelöscht werden", details: status)) }
+                    else { result(FlutterError(code: "keychain", message: "Could not delete credentials", details: status)) }
                 } else {
-                    guard let text = call.arguments as? String, let data = text.data(using: .utf8) else { result(FlutterError(code: "data", message: "Ungültige Sitzung", details: nil)); return }
+                    guard let text = call.arguments as? String, let data = text.data(using: .utf8) else { result(FlutterError(code: "data", message: "Invalid session", details: nil)); return }
                     let attributes: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
                     var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
                     if status == errSecItemNotFound { query.merge(attributes) { _, b in b }; status = SecItemAdd(query as CFDictionary, nil) }
                     if status == errSecSuccess { result(nil) }
-                    else { result(FlutterError(code: "keychain", message: "Anmeldedaten konnten nicht sicher gespeichert werden", details: status)) }
+                    else { result(FlutterError(code: "keychain", message: "Could not securely save credentials", details: status)) }
                 }
             default: result(FlutterMethodNotImplemented)
             }
@@ -69,7 +69,7 @@ final class CloudLoginController: UIViewController, WKScriptMessageHandler, WKNa
     required init?(coder: NSCoder) { fatalError() }
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Bambu-Konto anmelden"
+        title = "Sign in to Bambu account"
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -124,9 +124,9 @@ final class CloudLoginController: UIViewController, WKScriptMessageHandler, WKNa
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
-        let alert = UIAlertController(title: "Anmeldung nicht erreichbar", message: "Prüfe deine Internetverbindung und versuche es erneut.", preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Erneut versuchen", style: .default) { _ in webView.reload() })
-        alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { [weak self] _ in self?.cancel() })
+        let alert = UIAlertController(title: "Sign-in is unreachable", message: "Check your internet connection and try again.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Try again", style: .default) { _ in webView.reload() })
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.cancel() })
         present(alert, animated: true)
     }
 }

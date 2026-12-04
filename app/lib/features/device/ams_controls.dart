@@ -25,20 +25,20 @@ class AmsControls extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: Text(unload ? 'Filament entladen' : '${tray['label']} laden'),
+          title: Text(unload ? 'Unload filament' : 'Load ${tray['label']}'),
           content: SizedBox(
             width: 360,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Der Drucker heizt die Düse auf und bewegt das Filament. Temperatur passend zum Material wählen.',
+                  'The printer heats the nozzle and moves the filament. Choose a temperature suitable for the material.',
                 ),
                 TextField(
                   controller: temperature,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Zieltemperatur in °C',
+                    labelText: 'Target temperature in °C',
                     errorText: error,
                   ),
                 ),
@@ -46,17 +46,14 @@ class AmsControls extends StatelessWidget {
                   value: extruder ?? -1,
                   isExpanded: true,
                   items: const [
-                    DropdownMenuItem(
-                      value: -1,
-                      child: Text('Aktiver Extruder'),
-                    ),
+                    DropdownMenuItem(value: -1, child: Text('Active extruder')),
                     DropdownMenuItem(
                       value: 0,
-                      child: Text('Extruder 0 (bei zwei Düsen)'),
+                      child: Text('Extruder 0 (dual nozzle)'),
                     ),
                     DropdownMenuItem(
                       value: 1,
-                      child: Text('Extruder 1 (bei zwei Düsen)'),
+                      child: Text('Extruder 1 (dual nozzle)'),
                     ),
                   ],
                   onChanged: (v) =>
@@ -68,18 +65,18 @@ class AmsControls extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
                 final value = int.tryParse(temperature.text);
                 if (value == null || value < 170 || value > 320) {
-                  setState(() => error = '170–320 °C eingeben');
+                  setState(() => error = 'Enter 170–320 °C');
                   return;
                 }
                 Navigator.pop(context, true);
               },
-              child: Text(unload ? 'Entladen' : 'Laden'),
+              child: Text(unload ? 'Unload' : 'Load'),
             ),
           ],
         ),
@@ -105,27 +102,25 @@ class AmsControls extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: Text('AMS ${ams + 1} · Leser-Einstellungen'),
+          title: Text('AMS ${ams + 1} · Reader settings'),
           content: SizedBox(
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Diese Auswahl wird als neue Einstellung an den Drucker gesendet.',
-                ),
+                const Text('These settings will be sent to the printer.'),
                 CheckboxListTile(
-                  title: const Text('Beim Einschalten lesen'),
+                  title: const Text('Read at startup'),
                   value: startup,
                   onChanged: (v) => setState(() => startup = v!),
                 ),
                 CheckboxListTile(
-                  title: const Text('Beim Einsetzen lesen'),
+                  title: const Text('Read on insertion'),
                   value: insertion,
                   onChanged: (v) => setState(() => insertion = v!),
                 ),
                 CheckboxListTile(
-                  title: const Text('Restmenge ermitteln'),
+                  title: const Text('Estimate remaining filament'),
                   value: remaining,
                   onChanged: (v) => setState(() => remaining = v!),
                 ),
@@ -135,11 +130,11 @@ class AmsControls extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Anwenden'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -161,7 +156,7 @@ class AmsControls extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (printer.trays.isEmpty)
-        const Text('Noch keine AMS-Daten vom Drucker empfangen.'),
+        const Text('No AMS data received from the printer yet.'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -174,10 +169,10 @@ class AmsControls extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${tray['label']} · ${tray['tray_type'] ?? 'Leer / unbekannt'}',
+                      '${tray['label']} · ${tray['tray_type'] ?? 'Empty / unknown'}',
                     ),
                     if (tray['remain'] != null)
-                      Text('${tray['remain']} % verbleibend'),
+                      Text('${tray['remain']} % remaining'),
                     Wrap(
                       spacing: 8,
                       children: [
@@ -186,14 +181,14 @@ class AmsControls extends StatelessWidget {
                               printer.busy || !idle || (tray['ams'] as int) > 15
                               ? null
                               : () => change(context, tray, false),
-                          child: const Text('Laden'),
+                          child: const Text('Load'),
                         ),
                         TextButton(
                           onPressed:
                               printer.busy || !idle || (tray['ams'] as int) > 15
                               ? null
                               : () => change(context, tray, true),
-                          child: const Text('Entladen'),
+                          child: const Text('Unload'),
                         ),
                         TextButton(
                           onPressed:
@@ -204,7 +199,7 @@ class AmsControls extends StatelessWidget {
                                   'ams': tray['ams'],
                                   'slot': tray['tray'],
                                 }),
-                          child: const Text('RFID lesen'),
+                          child: const Text('Read RFID'),
                         ),
                       ],
                     ),
@@ -228,32 +223,32 @@ class AmsControls extends StatelessWidget {
                 onPressed: printer.busy || !idle
                     ? null
                     : () => settings(context, ams),
-                child: Text('AMS ${ams + 1} einstellen'),
+                child: Text('Configure AMS ${ams + 1}'),
               ),
             PopupMenuButton<bool>(
               enabled: !printer.busy,
-              tooltip: 'Automatischer Spulenwechsel',
+              tooltip: 'Automatic spool switching',
               onSelected: (v) =>
                   printer.control({'action': 'amsBackup', 'enabled': v}),
               itemBuilder: (_) => const [
                 PopupMenuItem(
                   value: true,
-                  child: Text('Spulenwechsel aktivieren'),
+                  child: Text('Enable spool switching'),
                 ),
                 PopupMenuItem(
                   value: false,
-                  child: Text('Spulenwechsel deaktivieren'),
+                  child: Text('Disable spool switching'),
                 ),
               ],
               child: const Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('Automatischer Spulenwechsel'),
+                child: Text('Automatic spool switching'),
               ),
             ),
             for (final pair in [
-              ('pause', 'AMS pausieren'),
-              ('resume', 'AMS fortsetzen'),
-              ('abort', 'AMS-Vorgang abbrechen'),
+              ('pause', 'Pause AMS'),
+              ('resume', 'Resume AMS'),
+              ('abort', 'Cancel AMS operation'),
             ])
               TextButton(
                 onPressed: printer.busy
@@ -264,16 +259,16 @@ class AmsControls extends StatelessWidget {
                           builder: (ctx) => AlertDialog(
                             title: Text(pair.$2),
                             content: const Text(
-                              'Auf den aktuellen AMS-Vorgang anwenden?',
+                              'Apply to the current AMS operation?',
                             ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Zurück'),
+                                child: const Text('Back'),
                               ),
                               FilledButton(
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Anwenden'),
+                                child: const Text('Apply'),
                               ),
                             ],
                           ),
@@ -292,7 +287,7 @@ class AmsControls extends StatelessWidget {
       AmsDryingPanel(printer: printer),
       if (printer.state['lastCommand'] case final Map reply)
         Text(
-          'Druckerrückmeldung: ${reply['command'] ?? ''} · ${reply['result'] ?? ''} ${reply['reason'] ?? ''}',
+          'Printer response: ${reply['command'] ?? ''} · ${reply['result'] ?? ''} ${reply['reason'] ?? ''}',
         ),
     ],
   );

@@ -7,7 +7,7 @@ void main() {
   test('orientation preserves mesh, scale, metadata and footprint centre', () {
     final object = SceneObject(
       id: 'part',
-      name: 'Deckel',
+      name: 'Lid',
       mesh: MeshData.demo(),
       position: [70, 90, 12],
       rotation: [25, 30, 45],
@@ -199,26 +199,26 @@ void main() {
     addTearDown(c.dispose);
     c.demo();
     final first = c.objects.first.id;
-    c.configurePlate(name: 'Deckel', locked: true);
+    c.configurePlate(name: 'Lid', locked: true);
     final revision = c.revision;
     c.arrange();
     expect(c.revision, revision);
     c.addPlate();
-    c.configurePlate(name: 'Gehäuse');
+    c.configurePlate(name: 'Housing');
     c.demo();
     final second = c.objects.last.id;
     c.movePlate(0);
-    expect(c.plates, ['Gehäuse', 'Deckel']);
+    expect(c.plates, ['Housing', 'Lid']);
     expect(c.activePlate, 0);
     expect(c.lockedPlates, {1});
     expect(c.objects.firstWhere((o) => o.id == first).plate, 1);
     expect(c.objects.firstWhere((o) => o.id == second).plate, 0);
     c.undo();
-    expect(c.plates, ['Deckel', 'Gehäuse']);
+    expect(c.plates, ['Lid', 'Housing']);
     expect(c.lockedPlates, {0});
     c.selectPlate(0);
     c.removePlate();
-    expect(c.plates, ['Gehäuse']);
+    expect(c.plates, ['Housing']);
     expect(c.lockedPlates, isEmpty);
     c.undo();
     expect(c.lockedPlates, {0});

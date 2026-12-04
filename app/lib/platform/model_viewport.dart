@@ -174,9 +174,7 @@ class _ModelViewportState extends State<ModelViewport> {
       await _channel?.invokeMethod<void>(method, args);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = 'Die 3D-Ansicht konnte nicht aktualisiert werden.',
-        );
+        setState(() => _error = 'The 3D view could not be updated.');
       }
     }
   }

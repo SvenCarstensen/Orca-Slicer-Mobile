@@ -187,7 +187,7 @@ final class CutConnectorGizmo {
                 handles.append(ConnectorHandle(kind:.rotation,index:i,point:tip,anchor:point,worldLength:unit*140,fallback:fallback))
             }
         }
-        let readout=drag.map {d in String(format:"%@  U %.2f · V %.2f mm%@",kind == "dowel" ? "Stift \(d.handle.index+1)":"Schwalbenschwanz",d.position.x,d.position.y,kind == "dovetail" ? String(format:" · %.1f°",d.direction):"")}
+        let readout=drag.map {d in String(format:"%@  U %.2f · V %.2f mm%@",kind == "dowel" ? "Dowel \(d.handle.index+1)":"Dovetail",d.position.x,d.position.y,kind == "dovetail" ? String(format:" · %.1f°",d.direction):"")}
         return ConnectorDrawing(projection:projection,plane:plane,handles:handles,outlines:outlines,positions:shown,selected:index,interactive:enabled && interactive,readout:readout)
     }
     func begin(_ p:CGPoint,drawing:ConnectorDrawing)->Bool {

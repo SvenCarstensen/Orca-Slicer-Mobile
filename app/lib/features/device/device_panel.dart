@@ -47,23 +47,23 @@ class _DevicePanelState extends State<DevicePanel> {
                 const Icon(Icons.print_outlined, color: studioGreen),
                 const SizedBox(width: 12),
                 const Text(
-                  'Drucker',
+                  'Printer',
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
                 Chip(
                   label: Text(switch (c.connection) {
-                    'connected' => 'Verbunden',
-                    'connecting' => 'Verbinden …',
-                    'reconnecting' => 'Verbinde erneut …',
-                    _ => 'Nicht verbunden',
+                    'connected' => 'Connected',
+                    'connecting' => 'Connecting …',
+                    'reconnecting' => 'Reconnecting …',
+                    _ => 'Not connected',
                   }),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             const Text(
-              'Direkte LAN-Verbindung · Open Bamboo Networking',
+              'Direct LAN connection · Open Bamboo Networking',
               style: TextStyle(color: Colors.white60),
             ),
             CloudPanel(
@@ -98,7 +98,7 @@ class _DevicePanelState extends State<DevicePanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Drucker im selben Netzwerk verbinden',
+                        'Connect a printer on the same network',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -106,14 +106,14 @@ class _DevicePanelState extends State<DevicePanel> {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Aktiviere am Drucker den LAN-Modus. Für Steuerung und Druckstart benötigt aktuelle Firmware zusätzlich den Entwicklermodus. IP-Adresse, Seriennummer und LAN-Zugriffscode findest du am Drucker.',
+                        'Enable LAN mode on the printer. Current firmware also requires Developer Mode for control and print start. Find the IP address, serial number, and LAN access code on the printer.',
                       ),
                       const SizedBox(height: 18),
                       DropdownButtonFormField<String>(
                         initialValue: model ?? widget.studio.printer.label,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                          labelText: 'Druckermodell',
+                          labelText: 'Printer model',
                         ),
                         items: PrinterProfile.values
                             .map((p) => p.label)
@@ -133,7 +133,7 @@ class _DevicePanelState extends State<DevicePanel> {
                         autocorrect: false,
                         keyboardType: TextInputType.url,
                         decoration: const InputDecoration(
-                          labelText: 'IP-Adresse',
+                          labelText: 'IP address',
                           hintText: '192.168.1.100',
                         ),
                       ),
@@ -143,7 +143,7 @@ class _DevicePanelState extends State<DevicePanel> {
                         enabled: !c.busy,
                         autocorrect: false,
                         decoration: const InputDecoration(
-                          labelText: 'Seriennummer',
+                          labelText: 'Serial number',
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -154,7 +154,7 @@ class _DevicePanelState extends State<DevicePanel> {
                         autocorrect: false,
                         enableSuggestions: false,
                         decoration: const InputDecoration(
-                          labelText: 'LAN-Zugriffscode',
+                          labelText: 'LAN access code',
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -171,11 +171,11 @@ class _DevicePanelState extends State<DevicePanel> {
                                 code.clear();
                               },
                         icon: const Icon(Icons.link),
-                        label: const Text('Verbinden'),
+                        label: const Text('Connect'),
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Der Zugriffscode wird nur für die aktuelle Verbindung im Arbeitsspeicher gehalten.',
+                        'The access code is kept in memory only for the current connection.',
                         style: TextStyle(fontSize: 11, color: Colors.white54),
                       ),
                     ],
@@ -190,26 +190,26 @@ class _DevicePanelState extends State<DevicePanel> {
                 children: [
                   _metric(
                     'Status',
-                    '${p['gcode_state'] ?? 'Warte auf Status'}',
+                    '${p['gcode_state'] ?? 'Waiting for status'}',
                   ),
                   _metric(
-                    'Fortschritt',
+                    'Progress',
                     p['mc_percent'] == null ? '—' : '${p['mc_percent']} %',
                   ),
                   _metric(
-                    'Düse',
+                    'Nozzle',
                     p['nozzle_temper'] == null
                         ? '—'
                         : '${p['nozzle_temper']} / ${p['nozzle_target_temper'] ?? '—'} °C',
                   ),
                   _metric(
-                    'Druckbett',
+                    'Bed',
                     p['bed_temper'] == null
                         ? '—'
                         : '${p['bed_temper']} / ${p['bed_target_temper'] ?? '—'} °C',
                   ),
                   _metric(
-                    'Restzeit',
+                    'Time remaining',
                     p['mc_remaining_time'] == null
                         ? '—'
                         : '${p['mc_remaining_time']} min',
@@ -233,16 +233,16 @@ class _DevicePanelState extends State<DevicePanel> {
                         ? null
                         : () => c.command('resume'),
                     icon: const Icon(Icons.play_arrow),
-                    label: const Text('Fortsetzen'),
+                    label: const Text('Resume'),
                   ),
                   OutlinedButton.icon(
                     onPressed: c.busy || !running ? null : () => _stop(),
                     icon: const Icon(Icons.stop),
-                    label: const Text('Druck abbrechen'),
+                    label: const Text('Cancel print'),
                   ),
                   TextButton(
                     onPressed: c.busy ? null : c.disconnect,
-                    child: const Text('Trennen'),
+                    child: const Text('Disconnect'),
                   ),
                 ],
               ),
@@ -254,13 +254,13 @@ class _DevicePanelState extends State<DevicePanel> {
               AmsControls(printer: c),
               const SizedBox(height: 24),
               const Text(
-                'Aktuelle Druckplatte',
+                'Current build plate',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
                 widget.studio.printPackage == null
-                    ? 'Slice zuerst eine Druckplatte unter „Vorbereiten“.'
+                    ? 'Slice a build plate in “Prepare” first.'
                     : '${widget.studio.projectName} · ${widget.studio.printer.presetName}',
               ),
               const SizedBox(height: 12),
@@ -274,19 +274,19 @@ class _DevicePanelState extends State<DevicePanel> {
                         ? null
                         : () => _send(true),
                     icon: const Icon(Icons.print),
-                    label: const Text('Platte drucken'),
+                    label: const Text('Print plate'),
                   ),
                   OutlinedButton.icon(
                     onPressed: c.busy || widget.studio.printPackage == null
                         ? null
                         : () => _send(false),
                     icon: const Icon(Icons.upload_file),
-                    label: const Text('Nur übertragen'),
+                    label: const Text('Upload only'),
                   ),
                   OutlinedButton.icon(
                     onPressed: c.busy ? null : c.loadFiles,
                     icon: const Icon(Icons.folder_open),
-                    label: const Text('Druckerdateien laden'),
+                    label: const Text('Load printer files'),
                   ),
                 ],
               ),
@@ -317,7 +317,7 @@ class _DevicePanelState extends State<DevicePanel> {
             if (c.busy)
               TextButton(
                 onPressed: c.cancel,
-                child: const Text('Übertragung abbrechen'),
+                child: const Text('Cancel transfer'),
               ),
           ],
         );
@@ -345,16 +345,16 @@ class _DevicePanelState extends State<DevicePanel> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Laufenden Druck abbrechen?'),
-        content: const Text('Der Drucker beendet den laufenden Auftrag.'),
+        title: const Text('Cancel the current print?'),
+        content: const Text('The printer will stop the current job.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Zurück'),
+            child: const Text('Back'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Druck abbrechen'),
+            child: const Text('Cancel print'),
           ),
         ],
       ),
@@ -368,7 +368,7 @@ class _DevicePanelState extends State<DevicePanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Das Druckprofil passt nicht zum verbundenen Druckermodell.',
+            'The print profile does not match the connected printer model.',
           ),
         ),
       );
@@ -380,7 +380,7 @@ class _DevicePanelState extends State<DevicePanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(start ? 'Druckauftrag senden' : 'Druckdatei übertragen'),
+          title: Text(start ? 'Send print job' : 'Upload print file'),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -396,18 +396,18 @@ class _DevicePanelState extends State<DevicePanel> {
                     initialValue: slots[filament],
                     isExpanded: true,
                     decoration: InputDecoration(
-                      labelText: 'Filament ${filament + 1}: Quelle',
+                      labelText: 'Filament ${filament + 1}: source',
                     ),
                     items: [
                       const DropdownMenuItem(
                         value: -1,
-                        child: Text('Externe Spule'),
+                        child: Text('External spool'),
                       ),
                       for (final t in c.trays)
                         DropdownMenuItem(
                           value: t['slot'] as int,
                           child: Text(
-                            '${t['label']} · ${t['tray_type'] ?? 'Unbekannt'}',
+                            '${t['label']} · ${t['tray_type'] ?? 'Unknown'}',
                           ),
                         ),
                     ],
@@ -417,14 +417,14 @@ class _DevicePanelState extends State<DevicePanel> {
                   CheckboxListTile(
                     value: leveling,
                     onChanged: (v) => set(() => leveling = v ?? true),
-                    title: const Text('Druckbett nivellieren'),
+                    title: const Text('Bed leveling'),
                     contentPadding: EdgeInsets.zero,
                   ),
                 const SizedBox(height: 10),
                 Text(
                   start
-                      ? 'Druckbett freiräumen und passendes Filament einsetzen. Der Auftrag startet nach der Übertragung am verbundenen Drucker.'
-                      : 'Die Datei wird gespeichert, ohne den Druck zu starten.',
+                      ? 'Clear the build plate and load suitable filament. The job starts on the connected printer after the upload.'
+                      : 'The file will be saved without starting a print.',
                 ),
               ],
             ),
@@ -432,13 +432,13 @@ class _DevicePanelState extends State<DevicePanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Zurück'),
+              child: const Text('Back'),
             ),
             FilledButton(
               onPressed: start && slots.length > 1 && slots.any((s) => s < 0)
                   ? null
                   : () => Navigator.pop(ctx, true),
-              child: Text(start ? 'Druck starten' : 'Übertragen'),
+              child: Text(start ? 'Start print' : 'Upload'),
             ),
           ],
         ),
@@ -470,7 +470,7 @@ class _DevicePanelState extends State<DevicePanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Über Bambu Cloud drucken'),
+          title: const Text('Print via Bambu Cloud'),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -492,13 +492,13 @@ class _DevicePanelState extends State<DevicePanel> {
                       items: [
                         const DropdownMenuItem(
                           value: -1,
-                          child: Text('Externe Spule'),
+                          child: Text('External spool'),
                         ),
                         for (final tray in trays)
                           DropdownMenuItem(
                             value: tray['slot'] as int,
                             child: Text(
-                              '${tray['label']} · ${tray['tray_type'] ?? 'Unbekannt'}',
+                              '${tray['label']} · ${tray['tray_type'] ?? 'Unknown'}',
                             ),
                           ),
                       ],
@@ -508,14 +508,14 @@ class _DevicePanelState extends State<DevicePanel> {
                     value: leveling,
                     onChanged: (v) => set(() => leveling = v ?? true),
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Druckbett nivellieren'),
+                    title: const Text('Bed leveling'),
                   ),
                   const Text(
-                    'Das vollständige 3MF-Druckpaket wird in die Bambu-Cloud hochgeladen. Der ausgewählte Drucker erhält anschließend den Druckstart. Druckbett freiräumen und Filament sowie Düse prüfen.',
+                    'The complete 3MF print package will be uploaded to Bambu Cloud. The selected printer will then receive the print start command. Clear the build plate and check the filament and nozzle.',
                   ),
                   if (slots.length > 1 && slots.any((s) => s < 0))
                     const Text(
-                      'Ordne bei mehreren Filamenten jede Quelle einem AMS-Slot zu.',
+                      'For multiple filaments, assign every source to an AMS slot.',
                       style: TextStyle(color: Colors.orangeAccent),
                     ),
                 ],
@@ -525,13 +525,13 @@ class _DevicePanelState extends State<DevicePanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Zurück'),
+              child: const Text('Back'),
             ),
             FilledButton(
               onPressed: slots.length > 1 && slots.any((s) => s < 0)
                   ? null
                   : () => Navigator.pop(ctx, true),
-              child: const Text('Hochladen und Druck starten'),
+              child: const Text('Upload and start print'),
             ),
           ],
         ),
@@ -545,7 +545,7 @@ class _DevicePanelState extends State<DevicePanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Das Projekt hat sich geändert. Bitte den Druckdialog erneut öffnen.',
+            'The project has changed. Open the print dialog again.',
           ),
         ),
       );

@@ -63,7 +63,7 @@ void main() {
           final valid = (r['signing'] as Map)['certificate'] != 'invalid';
           return {
             'ready': valid,
-            'reason': valid ? null : 'Zertifikat ungültig',
+            'reason': valid ? null : 'Invalid certificate',
           };
         }
         if (r['operation'] == 'history') {
@@ -170,11 +170,11 @@ void main() {
         calls.singleWhere((r) => r['operation'] == 'cancelPrint')['jobId'],
         sent['jobId'],
       );
-      dispatch!.complete({'outcome': 'cancelled', 'reason': 'Abgebrochen'});
+      dispatch!.complete({'outcome': 'cancelled', 'reason': 'Cancelled'});
       await first;
       expect(cloud.pendingPrint, isNull);
       expect(cloud.printing, false);
-      expect(cloud.error, contains('Abgebrochen'));
+      expect(cloud.error, contains('Cancelled'));
     },
   );
   test(
@@ -182,14 +182,14 @@ void main() {
     () async {
       response = {'outcome': 'unknown'};
       await send();
-      expect(cloud.printMessage, contains('nicht eindeutig'));
+      expect(cloud.printMessage, contains('not conclusively'));
       final restored = CloudController(request: (r) async => {'ready': true});
       await restored.restore();
       await restored.restorePrintSettings();
       expect(restored.pendingPrint!['outcome'], 'unknown');
       expect(
         restored.printBlockReason(device, 'P1S'),
-        contains('letzten Cloud-Auftrags'),
+        contains('last cloud job'),
       );
       restored.dispose();
     },
@@ -218,7 +218,7 @@ void main() {
       cloud.signingStatus = {'ready': true};
       expect(
         cloud.printBlockReason({...device, 'dev_product_name': 'A1'}, 'P1S'),
-        contains('Druckprofil'),
+        contains('print profile'),
       );
       expect(
         cloud.printBlockReason({...device, 'online': false}, 'P1S'),
@@ -233,7 +233,7 @@ void main() {
       };
       expect(
         cloud.printBlockReason(device, 'P1S'),
-        contains('laufenden Auftrag'),
+        contains('active job'),
       );
       expect(CloudController.normalizedModel('Bambu Lab X1 Carbon'), 'X1C');
     },
@@ -288,11 +288,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Über Cloud drucken'));
+        await tester.tap(find.text('Print via cloud'));
         expect(selected, 1);
-        await tester.tap(find.text('Cloud-Druck einrichten'));
+        await tester.tap(find.text('Set up cloud printing'));
         await tester.pumpAndSettle();
-        expect(find.text('Slicer-Dateien importieren'), findsOneWidget);
+        expect(find.text('Import slicer files'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();

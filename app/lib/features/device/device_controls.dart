@@ -24,7 +24,7 @@ class _DeviceControlsState extends State<DeviceControls> {
     final value = int.tryParse(field.text);
     if (value == null || value < 0 || value > (heater == 'bed' ? 120 : 350)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ungültige Zieltemperatur.')),
+        const SnackBar(content: Text('Invalid target temperature.')),
       );
       return;
     }
@@ -41,17 +41,17 @@ class _DeviceControlsState extends State<DeviceControls> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Drucker kalibrieren'),
+          title: const Text('Calibrate printer'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Druckbett freiräumen. Die ausgewählten Routinen starten am verbundenen Drucker.',
+                'Clear the build plate. The selected routines will start on the connected printer.',
               ),
               for (final item in {
-                2: 'Druckbett nivellieren',
-                4: 'Vibrationskompensation',
-                8: 'Motorgeräusche',
+                2: 'Bed leveling',
+                4: 'Vibration compensation',
+                8: 'Motor noise calibration',
               }.entries)
                 CheckboxListTile(
                   value: selected.contains(item.key),
@@ -67,13 +67,13 @@ class _DeviceControlsState extends State<DeviceControls> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.pop(ctx, true),
-              child: const Text('Kalibrierung starten'),
+              child: const Text('Start calibration'),
             ),
           ],
         ),
@@ -102,7 +102,7 @@ class _DeviceControlsState extends State<DeviceControls> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Gerätesteuerung',
+              'Device controls',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
@@ -116,26 +116,24 @@ class _DeviceControlsState extends State<DeviceControls> {
                   child: TextField(
                     controller: nozzle,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Düse (°C)'),
+                    decoration: const InputDecoration(labelText: 'Nozzle (°C)'),
                   ),
                 ),
                 OutlinedButton(
                   onPressed: c.busy ? null : () => heat('nozzle', nozzle),
-                  child: const Text('Düse setzen'),
+                  child: const Text('Set nozzle'),
                 ),
                 SizedBox(
                   width: 150,
                   child: TextField(
                     controller: bed,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Druckbett (°C)',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Bed (°C)'),
                   ),
                 ),
                 OutlinedButton(
                   onPressed: c.busy ? null : () => heat('bed', bed),
-                  child: const Text('Bett setzen'),
+                  child: const Text('Set bed'),
                 ),
               ],
             ),
@@ -147,9 +145,9 @@ class _DeviceControlsState extends State<DeviceControls> {
                 DropdownButton<int>(
                   value: fanIndex,
                   items: const [
-                    DropdownMenuItem(value: 1, child: Text('Bauteillüfter')),
-                    DropdownMenuItem(value: 2, child: Text('Zusatzlüfter')),
-                    DropdownMenuItem(value: 3, child: Text('Kammerlüfter')),
+                    DropdownMenuItem(value: 1, child: Text('Part cooling fan')),
+                    DropdownMenuItem(value: 2, child: Text('Auxiliary fan')),
+                    DropdownMenuItem(value: 3, child: Text('Chamber fan')),
                   ],
                   onChanged: c.busy
                       ? null
@@ -174,7 +172,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                           'index': fanIndex,
                           'value': fan.round(),
                         }),
-                  child: Text('Lüfter ${fan.round()} %'),
+                  child: Text('Fan ${fan.round()} %'),
                 ),
               ],
             ),
@@ -185,7 +183,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                 DropdownButton<int>(
                   value: speed,
                   items: const [
-                    DropdownMenuItem(value: 1, child: Text('Leise · 50 %')),
+                    DropdownMenuItem(value: 1, child: Text('Silent · 50 %')),
                     DropdownMenuItem(value: 2, child: Text('Standard · 100 %')),
                     DropdownMenuItem(value: 3, child: Text('Sport · 124 %')),
                     DropdownMenuItem(
@@ -199,30 +197,30 @@ class _DeviceControlsState extends State<DeviceControls> {
                   onPressed: c.busy || !running
                       ? null
                       : () => c.control({'action': 'speed', 'value': speed}),
-                  child: const Text('Drucktempo setzen'),
+                  child: const Text('Set print speed'),
                 ),
                 OutlinedButton.icon(
                   onPressed: c.busy
                       ? null
                       : () => c.control({'action': 'light', 'enabled': true}),
                   icon: const Icon(Icons.light_mode),
-                  label: const Text('Licht an'),
+                  label: const Text('Light on'),
                 ),
                 OutlinedButton(
                   onPressed: c.busy
                       ? null
                       : () => c.control({'action': 'light', 'enabled': false}),
-                  child: const Text('Licht aus'),
+                  child: const Text('Light off'),
                 ),
                 OutlinedButton.icon(
                   onPressed: c.busy || running ? null : calibrate,
                   icon: const Icon(Icons.tune),
-                  label: const Text('Drucker kalibrieren'),
+                  label: const Text('Calibrate printer'),
                 ),
               ],
             ),
             const Text(
-              'Verfügbarkeit hängt von Modell und Firmware ab. Maßgeblich sind die Rückmeldungen des Druckers.',
+              'Availability depends on the model and firmware. Check the response from your printer.',
               style: TextStyle(fontSize: 12, color: Colors.white60),
             ),
           ],

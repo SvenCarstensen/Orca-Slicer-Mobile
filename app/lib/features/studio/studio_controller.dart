@@ -21,7 +21,7 @@ import '../device/cloud_controller.dart';
 
 class StudioController extends ChangeNotifier {
   List<SceneObject> objects = [];
-  List<String> plates = ['Platte 1'];
+  List<String> plates = ['Plate 1'];
   Set<int> lockedPlates = {};
   Set<String> _selectedIds = {};
   String? _selectedId;
@@ -72,7 +72,7 @@ class StudioController extends ChangeNotifier {
         !object.printable ||
         object.parentId != null ||
         hasAttachments(object.id)) {
-      error = 'Ein druckbares Hauptobjekt ohne Zusatzvolumen auswählen.';
+      error = 'Select a printable parent object without additional volumes.';
       notifyListeners();
       return false;
     }
@@ -326,9 +326,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     if (!plane.intersects || plane.connectorIssue != null) {
-      error =
-          plane.connectorIssue ??
-          'Die Schnittebene liegt außerhalb des Modells.';
+      error = plane.connectorIssue ?? 'The cut plane is outside the model.';
       notifyListeners();
       return;
     }
@@ -423,8 +421,8 @@ class StudioController extends ChangeNotifier {
   int activePlate = 0, revision = 0, selectedTab = 0, previewLayer = 0;
   int previewFirstLayer = 0;
   String? error, output, projectPath;
-  String projectName = 'Unbenannt',
-      status = 'Bereit',
+  String projectName = 'Untitled',
+      status = 'Ready',
       processName = '',
       filamentName = '';
   PrinterProfile printer = PrinterProfile.p1s;
@@ -599,7 +597,7 @@ class StudioController extends ChangeNotifier {
     printPackage = null;
     toolpath = null;
     error = null;
-    status = 'Geändert';
+    status = 'Modified';
     _render();
     notifyListeners();
   }
@@ -729,12 +727,12 @@ class StudioController extends ChangeNotifier {
       overrides['enable_prime_tower'] = '1';
     }
     _changed();
-    await _run('Profil laden …', _refreshSchema);
+    await _run('Loading preset …', _refreshSchema);
   }
 
   Future<void> setFilament(Map<String, dynamic> preset, int index) async {
     if (busy || index < 0 || index > 15) return;
-    await _run('Filament laden …', () async {
+    await _run('Loading filament …', () async {
       var current = baseProfile;
       if ((Platform.isIOS || Platform.isAndroid) &&
           overrides.keys.any(filamentKeys.contains)) {
@@ -855,7 +853,7 @@ class StudioController extends ChangeNotifier {
         )
         .toList();
     _changed();
-    await _run('Filament entfernen …', _refreshSchema);
+    await _run('Removing filament …', _refreshSchema);
   }
 
   Future<void> _refreshSchema() async {
@@ -886,11 +884,11 @@ class StudioController extends ChangeNotifier {
     final label = name.trim();
     if (busy || _userLibrary == null) return;
     if (label.isEmpty || label.length > 80) {
-      error = 'Ein Profilname muss 1 bis 80 Zeichen enthalten.';
+      error = 'A preset name must contain 1 to 80 characters.';
       notifyListeners();
       return;
     }
-    await _run('Benutzerprofil speichern …', () async {
+    await _run('Saving user preset …', () async {
       final result = await _native.call({
         'operation': 'capture_preset',
         'profile': await _profileFile(),
@@ -921,23 +919,23 @@ class StudioController extends ChangeNotifier {
       ];
       await _userLibrary!.write(next);
       userPresets = next;
-      status = 'Benutzerprofil gespeichert';
+      status = 'User preset saved';
     });
   }
 
   Future<void> deleteUserPreset(String id) async {
     if (busy || _userLibrary == null) return;
-    await _run('Benutzerprofil entfernen …', () async {
+    await _run('Removing user preset …', () async {
       final next = userPresets.where((p) => p['id'] != id).toList();
       await _userLibrary!.write(next);
       userPresets = next;
-      status = 'Benutzerprofil entfernt';
+      status = 'User preset removed';
     });
   }
 
   Future<String?> exportUserPresets() async {
     final file = File(
-      '${(await getTemporaryDirectory()).path}/Bambu-Studio-iPad-Profile.json',
+      '${(await getTemporaryDirectory()).path}/Bambu-Studio-iPad-Presets.json',
     );
     await file.writeAsString(UserPresets.encode(userPresets));
     return file.path;
@@ -948,16 +946,16 @@ class StudioController extends ChangeNotifier {
     final file = await openFile(
       acceptedTypeGroups: [
         const XTypeGroup(
-          label: 'iPad-Benutzerprofile',
+          label: 'iPad user presets',
           extensions: ['json'],
           uniformTypeIdentifiers: ['public.json'],
         ),
       ],
     );
     if (file == null) return;
-    await _run('Benutzerprofile importieren …', () async {
+    await _run('Importing user presets …', () async {
       if (await file.length() > 8 * 1024 * 1024) {
-        throw const FormatException('Die Profilbibliothek ist zu groß.');
+        throw const FormatException('The preset library is too large.');
       }
       final incoming = UserPresets.decode(await file.readAsString());
       // Import as independent copies; never overwrite existing presets silently.
@@ -967,14 +965,14 @@ class StudioController extends ChangeNotifier {
       ];
       await _userLibrary!.write(next);
       userPresets = next;
-      status = '${incoming.length} Benutzerprofile importiert';
+      status = '${incoming.length} user presets imported';
     });
   }
 
   Future<void> adaptiveLayers({double quality = .5, int smoothing = 0}) async {
     final object = selection;
     if (busy || object == null) return;
-    await _run('Adaptive Schichthöhen berechnen …', () async {
+    await _run('Calculating adaptive layer heights …', () async {
       final temp = await (await getTemporaryDirectory()).createTemp(
         'adaptive-',
       );
@@ -1002,7 +1000,7 @@ class StudioController extends ChangeNotifier {
           ),
         );
         _changed();
-        status = 'Adaptive Schichthöhen berechnet';
+        status = 'Adaptive layer heights calculated';
       } finally {
         await temp.delete(recursive: true);
       }
@@ -1084,7 +1082,7 @@ class StudioController extends ChangeNotifier {
     if (busy || o == null) return;
     if (o.parentId != null && plate != null && plate != o.plate) {
       error =
-          'Zusatzvolumen zusammen mit dem Hauptobjekt auf eine andere Platte verschieben.';
+          'Move additional volumes to another plate together with their parent object.';
       notifyListeners();
       return;
     }
@@ -1204,9 +1202,7 @@ class StudioController extends ChangeNotifier {
           r[1] <= r[0] ||
           r[2] < .01 ||
           r[2] > 1) {
-        throw const FormatException(
-          'Ungültige oder überlappende Höhenbereiche.',
-        );
+        throw const FormatException('Invalid or overlapping height ranges.');
       }
       last = r[1];
     }
@@ -1255,7 +1251,7 @@ class StudioController extends ChangeNotifier {
     if (cut) {
       remove();
     } else {
-      status = '${_clipboard.length} Objekte kopiert';
+      status = '${_clipboard.length} objects copied';
       notifyListeners();
     }
   }
@@ -1272,13 +1268,13 @@ class StudioController extends ChangeNotifier {
           !source.any((p) => p.id == o.parentId) &&
           !objects.any((p) => p.id == o.parentId && p.plate == activePlate),
     )) {
-      error = 'Zusatzvolumen mit ihrem Hauptobjekt kopieren.';
+      error = 'Copy additional volumes with their parent object.';
       notifyListeners();
       return;
     }
     if ([...objects, ...source].fold(0, (n, o) => n + o.mesh.triangleCount) >
         600000) {
-      error = 'Das Projekt überschreitet 600.000 Dreiecke.';
+      error = 'The project exceeds 600,000 triangles.';
       notifyListeners();
       return;
     }
@@ -1288,7 +1284,7 @@ class StudioController extends ChangeNotifier {
         o.copyWith(
           id: copyIds[o.id],
           parentId: copyIds[o.parentId] ?? o.parentId,
-          name: '${o.name} Kopie',
+          name: '${o.name} copy',
           plate: activePlate,
           position: [o.position[0] + 10, o.position[1] + 10, o.position[2]],
         ),
@@ -1340,7 +1336,7 @@ class StudioController extends ChangeNotifier {
     if (selectedObjects.any(
       (o) => o.parentId != null && !selectedIds.contains(o.parentId),
     )) {
-      error = 'Hauptobjekt mit auswählen.';
+      error = 'Include the parent object in the selection.';
       notifyListeners();
       return;
     }
@@ -1361,7 +1357,7 @@ class StudioController extends ChangeNotifier {
   });
   void scaleSelectionBy(double factor) => _editSelection((items) {
     if (!factor.isFinite || factor <= 0) {
-      throw const FormatException('Ungültiger Maßstab.');
+      throw const FormatException('Invalid scale.');
     }
     return transformObjects(items, TransformTool.scale, List.filled(3, factor));
   });
@@ -1390,7 +1386,7 @@ class StudioController extends ChangeNotifier {
       );
     })) {
       throw const FormatException(
-        'Das eingepasste Modell berührt eine gesperrte Druckbettzone. Bitte manuell skalieren.',
+        'The fitted model touches a restricted bed area. Scale it manually.',
       );
     }
     return next;
@@ -1413,9 +1409,7 @@ class StudioController extends ChangeNotifier {
     if (objects.fold(0, (n, o) => n + o.mesh.triangleCount) +
             mesh.triangleCount >
         600000) {
-      throw const FormatException(
-        'Das Projekt überschreitet 600.000 Dreiecke.',
-      );
+      throw const FormatException('The project exceeds 600,000 triangles.');
     }
     _checkpoint();
     final o = SceneObject(
@@ -1433,7 +1427,7 @@ class StudioController extends ChangeNotifier {
   void addPlate() {
     if (busy) return;
     _checkpoint();
-    plates = [...plates, 'Platte ${plates.length + 1}'];
+    plates = [...plates, 'Plate ${plates.length + 1}'];
     activePlate = plates.length - 1;
     selectedId = null;
     _changed();
@@ -1587,7 +1581,7 @@ class StudioController extends ChangeNotifier {
         _undo.removeLast().restore(this);
         _render();
         error =
-            'Nicht alle Objekte passen in den nutzbaren Bauraum. Nutze eine zusätzliche Platte.';
+            'Not all objects fit in the usable build volume. Add another plate.';
         notifyListeners();
         return;
       }
@@ -1644,7 +1638,7 @@ class StudioController extends ChangeNotifier {
     _cancel = false;
     orienting = true;
     progress = 0;
-    await _run('Objekte automatisch ausrichten …', () async {
+    await _run('Automatically orienting objects …', () async {
       Directory? temp;
       try {
         temp = await (await getTemporaryDirectory()).createTemp('orient-');
@@ -1653,7 +1647,7 @@ class StudioController extends ChangeNotifier {
         for (var i = 0; i < items.length; i++) {
           if (_cancel || _disposed) break;
           final object = items[i];
-          status = 'Ausrichten ${i + 1}/${items.length}: ${object.name}';
+          status = 'Orienting ${i + 1}/${items.length}: ${object.name}';
           notifyListeners();
           final file = File('${temp.path}/object-$i.stl');
           await file.writeAsBytes(await compute(_orientationInput, object));
@@ -1685,7 +1679,7 @@ class StudioController extends ChangeNotifier {
           notifyListeners();
         }
         if (_cancel || _disposed || revision != sceneRevision) {
-          status = 'Ausrichten abgebrochen';
+          status = 'Orientation cancelled';
           return;
         }
         // Commit all results together, so cancellation/failure leaves the scene
@@ -1705,8 +1699,8 @@ class StudioController extends ChangeNotifier {
         ];
         _changed();
         status = placementErrors.isEmpty
-            ? 'Objekte ausgerichtet'
-            : 'Objekte ausgerichtet · Bauraum prüfen';
+            ? 'Objects oriented'
+            : 'Objects oriented · Check the build volume';
       } finally {
         orienting = false;
         progress = 0;
@@ -1728,10 +1722,10 @@ class StudioController extends ChangeNotifier {
           b[3] > area[2] + .01 ||
           b[4] > area[3] + .01 ||
           b[5] > printer.height + .01) {
-        result.add('${o.name}: außerhalb des Bauraums');
+        result.add('${o.name}: outside the build volume');
       }
       if (exclusionAreas.any((e) => _overlap([b[0], b[1], b[3], b[4]], e, 2))) {
-        result.add('${o.name}: in einer gesperrten Druckbettzone');
+        result.add('${o.name}: in a restricted bed area');
       }
     }
     return result;
@@ -1754,7 +1748,7 @@ class StudioController extends ChangeNotifier {
     ].contains(kind)) {
       return;
     }
-    await _run('Zusatzvolumen erstellen …', () async {
+    await _run('Creating additional volume …', () async {
       final temp = await (await getTemporaryDirectory()).createTemp('volume-');
       try {
         final data = await _native.call({
@@ -1772,9 +1766,7 @@ class StudioController extends ChangeNotifier {
         if (objects.fold(0, (n, o) => n + o.mesh.triangleCount) +
                 mesh.triangleCount >
             600000) {
-          throw const FormatException(
-            'Das Projekt überschreitet 600.000 Dreiecke.',
-          );
+          throw const FormatException('The project exceeds 600,000 triangles.');
         }
         final centre = parent.transformPivot;
         final child = SceneObject(
@@ -1804,11 +1796,11 @@ class StudioController extends ChangeNotifier {
   }
 
   static const volumeLabels = {
-    'part': 'Bauteil',
-    'negative': 'Negatives Volumen',
-    'modifier': 'Parameter-Modifikator',
-    'supportEnforcer': 'Stützverstärker',
-    'supportBlocker': 'Stützblocker',
+    'part': 'Part',
+    'negative': 'Negative volume',
+    'modifier': 'Parameter modifier',
+    'supportEnforcer': 'Support enforcer',
+    'supportBlocker': 'Support blocker',
   };
   void changeVolumeType(String kind) {
     final object = selection;
@@ -1843,11 +1835,11 @@ class StudioController extends ChangeNotifier {
     if (!create &&
         (original!.parentId != null || hasAttachments(original.id))) {
       error =
-          'Geometriewerkzeuge benötigen ein Hauptobjekt ohne Zusatzvolumen. Zusatzvolumen bleiben einzeln transformierbar.';
+          'Geometry tools require a parent object without additional volumes. Additional volumes can still be transformed individually.';
       notifyListeners();
       return;
     }
-    await _run('Geometrie berechnen …', () async {
+    await _run('Calculating geometry …', () async {
       final temp = await (await getTemporaryDirectory()).createTemp(
         'geometry-',
       );
@@ -1872,7 +1864,7 @@ class StudioController extends ChangeNotifier {
           final other = objects.firstWhere((o) => o.id == otherId);
           if (other.parentId != null || hasAttachments(other.id)) {
             throw const FormatException(
-              'Boolesche Operationen benötigen zwei Hauptobjekte ohne Zusatzvolumen.',
+              'Boolean operations require two parent objects without additional volumes.',
             );
           }
           final input = File('${temp.path}/other.stl');
@@ -1915,15 +1907,13 @@ class StudioController extends ChangeNotifier {
               ...generated,
             ].fold(0, (n, o) => n + o.mesh.triangleCount) >
             600000) {
-          throw const FormatException(
-            'Das Projekt überschreitet 600.000 Dreiecke.',
-          );
+          throw const FormatException('The project exceeds 600,000 triangles.');
         }
         _checkpoint();
         objects = [...retained, ...generated];
         selectedId = generated.first.id;
         _changed();
-        status = 'Geometrie aktualisiert';
+        status = 'Geometry updated';
       } finally {
         await temp.delete(recursive: true);
       }
@@ -1935,7 +1925,7 @@ class StudioController extends ChangeNotifier {
     final files = await openFiles(
       acceptedTypeGroups: [
         const XTypeGroup(
-          label: '3D-Modelle und Projekte',
+          label: '3D models and projects',
           extensions: ['stl', '3mf', 'step', 'stp', 'obj', 'amf', 'svg'],
           uniformTypeIdentifiers: ['public.data'],
         ),
@@ -1947,13 +1937,11 @@ class StudioController extends ChangeNotifier {
 
   Future<void> importFiles(List<XFile> files) async {
     if (busy) return;
-    await _run('Modelle importieren', () async {
+    await _run('Import models', () async {
       final temp = await getTemporaryDirectory();
       for (final file in files) {
         if (await file.length() > 100 * 1024 * 1024) {
-          throw const FormatException(
-            'Dateien dürfen höchstens 100 MB groß sein.',
-          );
+          throw const FormatException('Files must not exceed 100 MB.');
         }
         if (file.name.toLowerCase().endsWith('.stl')) {
           final mesh = await compute(_parseStl, (
@@ -1975,7 +1963,7 @@ class StudioController extends ChangeNotifier {
               ? plates
               : List<String>.from(tablet['plates'] as List);
           if (names.isEmpty || names.length > 100) {
-            throw const FormatException('Ungültige Druckplatten.');
+            throw const FormatException('Invalid build plates.');
           }
           final importedIds = {
             for (final raw in result['objects'] as List)
@@ -1985,7 +1973,7 @@ class StudioController extends ChangeNotifier {
             if (raw['parentId'] != null &&
                 !importedIds.containsKey(raw['parentId'])) {
               throw const FormatException(
-                'Das Hauptobjekt eines Volumens fehlt.',
+                'The parent object of a volume is missing.',
               );
             }
             final f = File(raw['path'] as String);
@@ -2000,14 +1988,14 @@ class StudioController extends ChangeNotifier {
                         .map((v) => (v as num).toDouble())
                         .toList();
               if (v.length != 3 || v.any((v) => !v.isFinite)) {
-                throw const FormatException('Ungültige Objektkoordinaten.');
+                throw const FormatException('Invalid object coordinates.');
               }
               return v;
             }
 
             final index = tablet == null ? activePlate : raw['plate'] as int;
             if (index < 0 || index >= names.length) {
-              throw const FormatException('Ungültige Objektplatte.');
+              throw const FormatException('Invalid object plate.');
             }
             final position = tablet != null
                 ? vector('position', [0, 0, 0])
@@ -2048,7 +2036,7 @@ class StudioController extends ChangeNotifier {
           }
           if (loaded.fold(0, (n, o) => n + o.mesh.triangleCount) > 600000) {
             throw const FormatException(
-              'Das Projekt überschreitet 600.000 Dreiecke.',
+              'The project exceeds 600,000 triangles.',
             );
           }
           for (final object in loaded) {
@@ -2067,7 +2055,7 @@ class StudioController extends ChangeNotifier {
                           p.parentId == null &&
                           p.plate == object.plate,
                     ))) {
-              throw const FormatException('Ungültige Volumenzuordnung.');
+              throw const FormatException('Invalid volume assignment.');
             }
           }
           _checkpoint();
@@ -2077,7 +2065,7 @@ class StudioController extends ChangeNotifier {
                 .firstOrNull;
             if (profile == null) {
               throw const FormatException(
-                'Unbekanntes Druckerprofil im Projekt.',
+                'Unknown printer preset in the project.',
               );
             }
             printer = profile;
@@ -2104,7 +2092,7 @@ class StudioController extends ChangeNotifier {
           }
           selectedId = plateObjects.firstOrNull?.id;
           _changed();
-          status = tablet != null ? 'Projekt geöffnet' : 'Geometrie importiert';
+          status = tablet != null ? 'Project opened' : 'Geometry imported';
           if (tablet == null && file.name.toLowerCase().endsWith('.3mf')) {
             error = result['notice'] as String?;
           }
@@ -2151,13 +2139,13 @@ class StudioController extends ChangeNotifier {
     }
     var completed = 0;
     try {
-      await _run('Druckplatten werden gesliced …', () async {
+      await _run('Slicing build plates …', () async {
         final profile = await _profileFile();
         final dir = await getApplicationDocumentsDirectory();
         for (final index in indices) {
           if (_cancel || _disposed) throw SlicingCancelled();
           status =
-              '${plates[index]} · ${completed + 1}/${indices.length} wird gesliced …';
+              '${plates[index]} · Slicing ${completed + 1}/${indices.length} …';
           notifyListeners();
           final items = printableObjects(index);
           final vertices = await compute(_merge, items);
@@ -2221,14 +2209,14 @@ class StudioController extends ChangeNotifier {
         }
         selectedTab = 1;
         status = completed == 1
-            ? 'Druckdatei ist bereit'
-            : '$completed Druckplatten sind bereit';
+            ? 'Print file is ready'
+            : '$completed build plates are ready';
       });
     } finally {
       slicing = false;
       if (_cancel) {
         status =
-            'Slicing abgebrochen · $completed/${indices.length} Platten fertig';
+            'Slicing cancelled · $completed/${indices.length} plates complete';
       }
       notifyListeners();
     }
@@ -2276,8 +2264,7 @@ class StudioController extends ChangeNotifier {
       output = null;
       printPackage = null;
       toolpath = null;
-      error =
-          'Vorschau nicht mehr verfügbar. Bitte diese Platte erneut slicen.';
+      error = 'Preview is no longer available. Slice this plate again.';
     }
     notifyListeners();
   }
@@ -2294,9 +2281,9 @@ class StudioController extends ChangeNotifier {
       ],
     );
     if (file == null) return;
-    await _run('G-Code öffnen …', () async {
+    await _run('Open G-code …', () async {
       if (await file.length() > 100 * 1024 * 1024) {
-        throw const FormatException('G-Code darf höchstens 100 MB groß sein.');
+        throw const FormatException('G-code must not exceed 100 MB.');
       }
       final dir = await getApplicationDocumentsDirectory();
       final local = File('${dir.path}/import-${_id()}.gcode');
@@ -2305,14 +2292,14 @@ class StudioController extends ChangeNotifier {
       await _loadPreview(local.path);
       output = local.path;
       selectedTab = 1;
-      status = 'G-Code geöffnet';
+      status = 'G-code opened';
     });
   }
 
   Future<String?> saveProject() async {
     if (busy || objects.isEmpty) return null;
     String? saved;
-    await _run('Projekt speichern …', () async {
+    await _run('Saving project …', () async {
       final dir = await getApplicationDocumentsDirectory();
       final temp = await (await getTemporaryDirectory()).createTemp('project-');
       try {
@@ -2374,7 +2361,7 @@ class StudioController extends ChangeNotifier {
           },
         });
         projectPath = saved = path;
-        status = '3MF gespeichert';
+        status = '3MF saved';
       } finally {
         await temp.delete(recursive: true);
       }
@@ -2386,7 +2373,7 @@ class StudioController extends ChangeNotifier {
     final items = printableObjects(activePlate);
     if (items.any((o) => o.volumeType != 'part')) {
       error =
-          'Dieses Projekt enthält Zusatzvolumen. Als 3MF speichern, damit Aussparungen und lokale Einstellungen erhalten bleiben.';
+          'This project contains additional volumes. Save as 3MF to preserve cutouts and local settings.';
       notifyListeners();
       return null;
     }
@@ -2401,8 +2388,8 @@ class StudioController extends ChangeNotifier {
     _cancel = true;
     if (!orienting) _slicer.cancel();
     status = orienting
-        ? 'Ausrichten wird nach dem aktuellen Objekt abgebrochen …'
-        : 'Wird abgebrochen …';
+        ? 'Orientation will be cancelled after the current object …'
+        : 'Cancelling …';
     notifyListeners();
   }
 
@@ -2410,11 +2397,11 @@ class StudioController extends ChangeNotifier {
     if (busy) return;
     _checkpoint();
     objects = [];
-    plates = ['Platte 1'];
+    plates = ['Plate 1'];
     lockedPlates = {};
     activePlate = 0;
     selectedId = null;
-    projectName = 'Unbenannt';
+    projectName = 'Untitled';
     projectPath = null;
     _changed();
   }
@@ -2438,10 +2425,10 @@ class StudioController extends ChangeNotifier {
     try {
       await action();
     } on SlicingCancelled {
-      status = 'Slicing abgebrochen';
+      status = 'Slicing cancelled';
     } catch (e) {
       error = e is FormatException ? e.message : e.toString();
-      status = 'Vorgang fehlgeschlagen';
+      status = 'Operation failed';
     } finally {
       busy = false;
       notifyListeners();

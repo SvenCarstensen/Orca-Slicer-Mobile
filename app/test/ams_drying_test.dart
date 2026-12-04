@@ -39,22 +39,22 @@ void main() {
           home: Scaffold(body: AmsDryingPanel(printer: p)),
         ),
       );
-      await tester.tap(find.text('Trocknung einstellen'));
+      await tester.tap(find.text('Configure drying'));
       await tester.pumpAndSettle();
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(1), '86');
-      await tester.tap(find.text('Trocknung starten'));
+      await tester.tap(find.text('Start drying'));
       await tester.pumpAndSettle();
       expect(p.commands, isEmpty);
-      expect(find.textContaining('zulässige Temperatur'), findsOneWidget);
+      expect(find.textContaining('allowed temperature'), findsOneWidget);
       await tester.enterText(fields.at(1), '70');
       await tester.enterText(fields.at(2), '0');
-      await tester.tap(find.text('Trocknung starten'));
+      await tester.tap(find.text('Start drying'));
       await tester.pumpAndSettle();
       expect(p.commands, isEmpty);
       await tester.enterText(fields.at(0), 'PA-CF');
       await tester.enterText(fields.at(2), '8');
-      await tester.tap(find.text('Trocknung starten'));
+      await tester.tap(find.text('Start drying'));
       await tester.pumpAndSettle();
       expect(p.commands.single, {
         'action': 'amsDrying',
@@ -92,13 +92,13 @@ void main() {
           home: Scaffold(body: AmsDryingPanel(printer: p)),
         ),
       );
-      expect(find.textContaining('Trocknet'), findsOneWidget);
+      expect(find.textContaining('Drying'), findsOneWidget);
       expect(find.textContaining('122 min'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
-      await tester.tap(find.text('Trocknung stoppen'));
+      await tester.tap(find.text('Stop drying'));
       await tester.pumpAndSettle();
       expect(p.commands.single['enabled'], false);
       p.state['connection'] = 'disconnected';

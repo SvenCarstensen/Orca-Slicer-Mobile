@@ -67,7 +67,7 @@ class CutPlaneDraft {
   String? get connectorIssue {
     if (connectorType == 'none') return null;
     if (options['keepLower'] == false || options['keepUpper'] == false) {
-      return 'Verbinder benötigen beide Hälften.';
+      return 'Connectors require both halves.';
     }
     if (connectorType != 'dowel') return null;
     final positions = connectorPositions;
@@ -82,14 +82,14 @@ class CutPlaneDraft {
             r * math.sqrt(math.max(0, 1 - normal[i] * normal[i]));
         if (center[i] - extent < bounds[i] - .0001 ||
             center[i] + extent > bounds[i + 3] + .0001) {
-          return 'Steckstift ${index + 1} liegt nicht vollständig im Modell.';
+          return 'Dowel ${index + 1} is not fully inside the model.';
         }
       }
       for (var j = 0; j < index; j++) {
         final x = positions[index][0] - positions[j][0],
             y = positions[index][1] - positions[j][1];
         if (x * x + y * y <= diameter * diameter + .0001) {
-          return 'Steckstifte dürfen sich nicht berühren oder überschneiden.';
+          return 'Dowels must not touch or overlap.';
         }
       }
     }

@@ -11,12 +11,12 @@ struct Scope {
     ~Scope() { identity = nullptr; cancellation = {}; }
 };
 void checkCancel() {
-    if (isCancelled()) throw std::runtime_error("Cloud-Übertragung abgebrochen. Es wurde kein Druckstart gesendet.");
+    if (isCancelled()) throw std::runtime_error("Cloud transfer cancelled. No print start was sent.");
 }
 std::string required(const Json& r, const char* key) {
-    if (!r.contains(key) || !r[key].is_string()) throw std::runtime_error("Cloud-Auftrag ist unvollständig.");
+    if (!r.contains(key) || !r[key].is_string()) throw std::runtime_error("Cloud job is incomplete.");
     auto text = r[key].get<std::string>();
-    if (text.empty() || text.size() > 4096) throw std::runtime_error("Cloud-Auftrag enthält einen ungültigen Wert.");
+    if (text.empty() || text.size() > 4096) throw std::runtime_error("Cloud job contains an invalid value.");
     return text;
 }
 std::string modelName(std::string name) {
@@ -29,18 +29,18 @@ std::string modelName(std::string name) {
 }
 Json responseJson(const obn::http::Response& response, const char* stage) {
     if (!response.error.empty() || !obn::status_ok(response.status_code))
-        throw std::runtime_error(std::string(stage) + " fehlgeschlagen (HTTP " + std::to_string(response.status_code) + ").");
+        throw std::runtime_error(std::string(stage) + " failed (HTTP " + std::to_string(response.status_code) + ").");
     auto data = Json::parse(response.body, nullptr, false);
-    if (!data.is_object()) throw std::runtime_error(std::string(stage) + ": ungültige Cloud-Antwort.");
+    if (!data.is_object()) throw std::runtime_error(std::string(stage) + ": invalid cloud response.");
     return data;
 }
 void requireFile(const std::string& path) {
     std::error_code ec;
     auto size = std::filesystem::file_size(path, ec);
     if (ec || size < 4 || size > 512 * 1024 * 1024 || !std::filesystem::is_regular_file(path))
-        throw std::runtime_error("Druckpaket fehlt oder überschreitet 512 MB. Bitte erneut slicen.");
+        throw std::runtime_error("Print package is missing or exceeds 512 MB. Slice again.");
     std::ifstream file(path, std::ios::binary); char magic[4]{}; file.read(magic, 4);
-    if (std::string(magic, 4) != std::string("PK\3\4", 4)) throw std::runtime_error("Druckpaket ist keine 3MF-Datei.");
+    if (std::string(magic, 4) != std::string("PK\3\4", 4)) throw std::runtime_error("Print package is not a 3MF file.");
 }
 }
 bool isCancelled() { return cancellation && cancellation(); }
@@ -52,7 +52,7 @@ std::map<std::string, std::string> headers(const std::string& token, const std::
     return result;
 }
 bool addPopHeaders(std::map<std::string, std::string>& values) {
-    if (!identity) throw std::runtime_error("Cloud-Signaturschlüssel fehlt.");
+    if (!identity) throw std::runtime_error("Cloud signing key is missing.");
     identity->addHeaders(values); return true;
 }
 obn::http::Response perform(const obn::http::Request& request) {
@@ -71,21 +71,21 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
     const auto deviceId = required(request, "deviceId"), expectedModel = required(request, "printerModel");
     const auto path = required(request, "path");
     requireFile(path);
-    if (!std::regex_match(deviceId, std::regex("[A-Za-z0-9_-]+"))) throw std::runtime_error("Ungültige Druckerkennung.");
+    if (!std::regex_match(deviceId, std::regex("[A-Za-z0-9_-]+"))) throw std::runtime_error("Invalid printer ID.");
     const auto api = obn::cloud::api_host(request.value("region", "GLOBAL") == "CN" ? "CN" : "GLOBAL");
     progress("checking", 0);
     // Refresh membership and online state before uploading any user geometry.
-    auto bound = responseJson(getJson(api + "/v1/iot-service/api/user/bind", headers(token, uid)), "Druckerprüfung");
+    auto bound = responseJson(getJson(api + "/v1/iot-service/api/user/bind", headers(token, uid)), "Printer check");
     Json device;
     for (const auto& candidate : bound.value("devices", Json::array()))
         if (candidate.value("dev_id", "") == deviceId) { device = candidate; break; }
-    if (device.is_null()) throw std::runtime_error("Der Drucker gehört nicht mehr zur angemeldeten Cloud-Sitzung.");
-    if (!device.value("online", false)) throw std::runtime_error("Der Cloud-Drucker ist offline.");
+    if (device.is_null()) throw std::runtime_error("The printer no longer belongs to the signed-in cloud session.");
+    if (!device.value("online", false)) throw std::runtime_error("The cloud printer is offline.");
     if (modelName(device.value("dev_product_name", "")) != modelName(expectedModel))
-        throw std::runtime_error("Das Druckprofil passt nicht zum Cloud-Druckermodell oder das Modell ist unbekannt.");
+        throw std::runtime_error("The print profile does not match the cloud printer model, or the model is unknown.");
     const auto status = device.value("print_status", "");
     if (status == "RUNNING" || status == "PREPARE" || status == "PAUSE" || status == "SLICING")
-        throw std::runtime_error("Der Drucker meldet einen laufenden Auftrag.");
+        throw std::runtime_error("The printer reports an active job.");
     checkCancel();
     if (prepareDevice) { progress("printerCertificate", .02); prepareDevice(); }
 
@@ -96,19 +96,19 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
     params.task_bed_leveling = request.value("bedLeveling", true);
     params.task_flow_cali = request.value("flowCalibration", false);
     auto mapping = request.value("amsMapping", Json::array());
-    if (!mapping.is_array() || mapping.size() > 16) throw std::runtime_error("Ungültige AMS-Zuordnung.");
+    if (!mapping.is_array() || mapping.size() > 16) throw std::runtime_error("Invalid AMS mapping.");
     for (const auto& slot : mapping) if (!slot.is_number_integer() || slot.get<int>() < 0 || slot.get<int>() > 65535)
-        throw std::runtime_error("Ungültige AMS-Zuordnung.");
+        throw std::runtime_error("Invalid AMS mapping.");
     params.task_use_ams = !mapping.empty(); params.ams_mapping = mapping.empty() ? "" : mapping.dump();
     const auto md5 = obn::md5_file_hex_upper(path);
-    if (md5.empty()) throw std::runtime_error("Druckpaket konnte nicht geprüft werden.");
+    if (md5.empty()) throw std::runtime_error("Could not validate print package.");
     auto update = [](int stage, int code, const std::string&) {
         if (stage == BBL::PrintingStageERROR)
-            throw std::runtime_error("Cloud-Übertragung fehlgeschlagen (OBN " + std::to_string(code) + "). Anmeldung und Internetverbindung prüfen.");
+            throw std::runtime_error("Cloud transfer failed (OBN " + std::to_string(code) + "). Check sign-in and internet connection.");
     };
     auto checked = [&](int rc) {
         checkCancel();
-        if (rc) throw std::runtime_error("Cloud-Übertragung fehlgeschlagen (OBN " + std::to_string(rc) + ").");
+        if (rc) throw std::runtime_error("Cloud transfer failed (OBN " + std::to_string(rc) + ").");
     };
     obn::ProjectInfo project;
     progress("project", .03);
@@ -116,7 +116,7 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
     if (project.model_id.empty() || project.profile_id.empty() || project.upload_ticket.empty() ||
         !std::regex_match(project.profile_id, std::regex("[0-9]+")) ||
         !std::regex_match(project.project_id, std::regex("[A-Za-z0-9_-]+")))
-        throw std::runtime_error("Die Cloud hat unvollständige Projektkennungen geliefert.");
+        throw std::runtime_error("The cloud returned incomplete project IDs.");
 
     // Upstream explicitly permits using the full 3MF for the config upload.
     // Avoid a lossy synthetic metadata archive; both uploads stream from disk.
@@ -124,7 +124,7 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
     auto response = uploadFile(project.upload_url, path, [&](double p) { progress("configUpload", .08 + p * .3); });
     checkCancel();
     if (!response.error.empty() || !obn::status_ok(response.status_code))
-        throw std::runtime_error("Cloud-Konfigurationsupload fehlgeschlagen (HTTP " + std::to_string(response.status_code) + ").");
+        throw std::runtime_error("Cloud configuration upload failed (HTTP " + std::to_string(response.status_code) + ").");
     checked(obn::notify_upload(api, token, uid, project.upload_ticket, std::filesystem::path(path).filename().string(), update));
     progress("processing", .4);
     checked(obn::poll_upload(api, token, uid, project.upload_ticket, update, cancellation));
@@ -134,7 +134,7 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
     response = uploadFile(url, path, [&](double p) { progress("modelUpload", .45 + p * .45); });
     checkCancel();
     if (!response.error.empty() || !obn::status_ok(response.status_code))
-        throw std::runtime_error("Cloud-Druckdateiupload fehlgeschlagen (HTTP " + std::to_string(response.status_code) + ").");
+        throw std::runtime_error("Cloud print file upload failed (HTTP " + std::to_string(response.status_code) + ").");
     checked(obn::patch_project(api, token, uid, project.project_id, project.profile_id, md5, 1, url, update));
     checkCancel();
 
@@ -155,8 +155,8 @@ Json print(const Json& request, Progress progress, Cancelled cancelled, std::fun
         result["outcome"] = "unknown"; progress("unknown", 1); return result;
     }
     if (!obn::status_ok(response.status_code)) {
-        throw std::runtime_error("Cloud-Druckstart abgelehnt (HTTP " + std::to_string(response.status_code) +
-            "). Bei 401/403: Anmeldung, Berechtigung und Annahme des Slicer-Zertifikats prüfen. Kein automatischer Neuversuch.");
+        throw std::runtime_error("Cloud print start rejected (HTTP " + std::to_string(response.status_code) +
+            "). For 401/403: check sign-in, permissions, and slicer certificate acceptance. No automatic retry.");
     }
     const auto task = Json::parse(response.body, nullptr, false);
     if (!task.is_object() || !task.contains("id") || !(task["id"].is_string() || task["id"].is_number_integer())) {

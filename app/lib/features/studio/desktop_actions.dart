@@ -2,7 +2,7 @@ part of 'studio_screen.dart';
 
 extension _DesktopActions on _StudioScreenState {
   Widget _selectionTools() => PopupMenuButton<String>(
-    tooltip: 'Auswahlwerkzeuge',
+    tooltip: 'Selection tools',
     enabled: !c.busy,
     icon: const Icon(Icons.more_horiz),
     onSelected: (action) async {
@@ -33,17 +33,17 @@ extension _DesktopActions on _StudioScreenState {
     },
     itemBuilder: (_) => [
       for (final entry in {
-        'copy': 'Kopieren',
-        'cut': 'Ausschneiden',
-        'paste': 'Einfügen',
-        'all': 'Alle auswählen',
-        'none': 'Auswahl aufheben',
-        'center': 'Auf Platte zentrieren',
-        'fit': 'In Bauraum einpassen',
-        'align': 'Ausrichten und verteilen …',
-        'plate': 'Auf andere Platte verschieben …',
-        'inch': 'Zoll → Millimeter',
-        'mm': 'Millimeter → Zoll',
+        'copy': 'Copy',
+        'cut': 'Cut',
+        'paste': 'Paste',
+        'all': 'Select all',
+        'none': 'Clear selection',
+        'center': 'Center on plate',
+        'fit': 'Fit to build volume',
+        'align': 'Align and distribute …',
+        'plate': 'Move to another plate …',
+        'inch': 'Inches → Millimeters',
+        'mm': 'Millimeters → Inches',
       }.entries)
         PopupMenuItem(
           value: entry.key,
@@ -65,7 +65,7 @@ extension _DesktopActions on _StudioScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text('${c.selectedIds.length} Objekte ausrichten'),
+          title: Text('Align ${c.selectedIds.length} objects'),
           content: SizedBox(
             width: 350,
             child: Column(
@@ -73,7 +73,7 @@ extension _DesktopActions on _StudioScreenState {
               children: [
                 DropdownButtonFormField<int>(
                   initialValue: axis,
-                  decoration: const InputDecoration(labelText: 'Druckerachse'),
+                  decoration: const InputDecoration(labelText: 'Printer axis'),
                   items: [
                     for (var i = 0; i < 3; i++)
                       DropdownMenuItem(
@@ -86,7 +86,7 @@ extension _DesktopActions on _StudioScreenState {
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(
                   initialValue: mode,
-                  decoration: const InputDecoration(labelText: 'Ausrichtung'),
+                  decoration: const InputDecoration(labelText: 'Alignment'),
                   items: [
                     for (var i = 0; i < 4; i++)
                       DropdownMenuItem(
@@ -94,10 +94,10 @@ extension _DesktopActions on _StudioScreenState {
                         enabled: i != 3 || c.selectedIds.length >= 3,
                         child: Text(
                           [
-                            'Minimale Kante',
-                            'Gemeinsame Mitte',
-                            'Maximale Kante',
-                            'Gleiche Abstände',
+                            'Minimum edge',
+                            'Shared center',
+                            'Maximum edge',
+                            'Equal spacing',
                           ][i],
                         ),
                       ),
@@ -110,11 +110,11 @@ extension _DesktopActions on _StudioScreenState {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Übernehmen'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -133,7 +133,7 @@ extension _DesktopActions on _StudioScreenState {
     final target = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Zielplatte'),
+        title: const Text('Target plate'),
         children: [
           for (var i = 0; i < c.plates.length; i++)
             if (i != c.activePlate)
@@ -158,7 +158,7 @@ extension _DesktopActions on _StudioScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Adaptive Schichthöhen'),
+          title: const Text('Adaptive layer heights'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -166,12 +166,10 @@ extension _DesktopActions on _StudioScreenState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Die Modellgeometrie bestimmt die Schichthöhen innerhalb der Grenzen des Druckerprofils. Vorhandene Höhenbereiche werden ersetzt.',
+                    'Model geometry determines layer heights within the printer preset limits. Existing height ranges will be replaced.',
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    'Qualität / Geschwindigkeit: ${(quality * 100).round()} %',
-                  ),
+                  Text('Quality / speed: ${(quality * 100).round()} %'),
                   Slider(
                     value: quality,
                     divisions: 20,
@@ -179,10 +177,10 @@ extension _DesktopActions on _StudioScreenState {
                   ),
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [Text('Feiner'), Text('Schneller')],
+                    children: [Text('Finer'), Text('Faster')],
                   ),
                   const SizedBox(height: 16),
-                  Text('Glättungsradius: ${smoothing.round()}'),
+                  Text('Smoothing radius: ${smoothing.round()}'),
                   Slider(
                     value: smoothing,
                     min: 0,
@@ -191,7 +189,7 @@ extension _DesktopActions on _StudioScreenState {
                     onChanged: (v) => set(() => smoothing = v),
                   ),
                   if (profile.isNotEmpty) ...[
-                    const Text('Gespeichertes Profil · Höhe → Schichtdicke'),
+                    const Text('Saved profile · Height → Layer thickness'),
                     const SizedBox(height: 8),
                     SizedBox(
                       height: 110,
@@ -208,16 +206,16 @@ extension _DesktopActions on _StudioScreenState {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             if (profile.isNotEmpty || c.selection!.layerRanges.isNotEmpty)
               TextButton(
                 onPressed: () => Navigator.pop(ctx, 'reset'),
-                child: const Text('Zurücksetzen'),
+                child: const Text('Reset'),
               ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, 'apply'),
-              child: const Text('Berechnen'),
+              child: const Text('Calculate'),
             ),
           ],
         ),
@@ -240,14 +238,14 @@ extension _DesktopActions on _StudioScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Modell vereinfachen'),
+          title: const Text('Simplify model'),
           content: SizedBox(
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '$total Dreiecke → ${(total * percent / 100).round().clamp(4, total - 1)} Dreiecke (Ziel)',
+                  '$total triangles → ${(total * percent / 100).round().clamp(4, total - 1)} triangles (target)',
                 ),
                 Slider(
                   value: percent,
@@ -257,7 +255,7 @@ extension _DesktopActions on _StudioScreenState {
                   onChanged: (v) => set(() => percent = v),
                 ),
                 const Text(
-                  'Die Oberfläche kann sich verändern. Rückgängig stellt die ursprüngliche Geometrie wieder her.',
+                  'The surface may change. Undo restores the original geometry.',
                 ),
               ],
             ),
@@ -265,11 +263,11 @@ extension _DesktopActions on _StudioScreenState {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Vereinfachen'),
+              child: const Text('Simplify'),
             ),
           ],
         ),
@@ -299,7 +297,7 @@ extension _DesktopActions on _StudioScreenState {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Export fehlgeschlagen: $e')));
+        ).showSnackBar(SnackBar(content: Text('Export failed: $e')));
       }
     }
   }

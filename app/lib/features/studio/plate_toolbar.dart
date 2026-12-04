@@ -37,19 +37,19 @@ class PlateToolbar extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _button('close', 'Druckplatte entfernen', onRemove),
+        _button('close', 'Remove build plate', onRemove),
         const SizedBox(height: 4),
-        _button('orient', 'Automatisch ausrichten', onOrient),
+        _button('orient', 'Auto orient', onOrient),
         const SizedBox(height: 4),
-        _button('arrange', 'Objekte auf der Druckplatte anordnen', onArrange),
+        _button('arrange', 'Arrange objects on the build plate', onArrange),
         const SizedBox(height: 4),
         _button(
           locked ? 'locked' : 'unlocked',
-          locked ? 'Druckplatte entsperren' : 'Druckplatte sperren',
+          locked ? 'Unlock build plate' : 'Lock build plate',
           onLock,
         ),
         const SizedBox(height: 4),
-        _button('settings', 'Platteneinstellungen', onSettings),
+        _button('settings', 'Plate settings', onSettings),
       ],
     ),
   );

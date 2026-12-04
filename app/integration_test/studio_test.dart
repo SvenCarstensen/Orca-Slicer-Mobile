@@ -29,7 +29,7 @@ void main() {
       c.demo();
       c.editObject(name: 'Second plate', scale: [.4, .4, .4]);
       c.selectPlate(0);
-      c.configurePlate(name: 'Hauptplatte', locked: true);
+      c.configurePlate(name: 'Main plate', locked: true);
       final state = c.objects
           .map(
             (o) => [
@@ -49,7 +49,7 @@ void main() {
       await c.importFiles([XFile(saved!)]);
       expect(c.error, isNull);
       expect(c.plates.length, 2);
-      expect(c.plates.first, 'Hauptplatte');
+      expect(c.plates.first, 'Main plate');
       expect(c.lockedPlates, {0});
       expect(
         c.objects
@@ -72,7 +72,7 @@ void main() {
       expect(find.text('Part A'), findsOneWidget);
       await binding.takeScreenshot('studio-prepare');
       await capture('prepare');
-      await tester.tap(find.text('Platte slicen'));
+      await tester.tap(find.text('Slice plate'));
       final end = DateTime.now().add(const Duration(minutes: 2));
       while (c.busy && DateTime.now().isBefore(end)) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -99,7 +99,7 @@ void main() {
       c.setTab(2);
       await tester.pumpAndSettle();
       expect(
-        find.text('Direkte LAN-Verbindung · Open Bamboo Networking'),
+        find.text('Direct LAN connection · Open Bamboo Networking'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

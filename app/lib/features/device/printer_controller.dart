@@ -11,7 +11,7 @@ class PrinterController extends ChangeNotifier {
   Map<String, String>? _lan;
   List<Map<String, dynamic>> files = [];
   String? error, model;
-  String message = 'Keine Verbindung';
+  String message = 'No connection';
   bool busy = false, _disposed = false, _polling = false, _used = false;
   Timer? _timer;
   DateTime? _connectingSince;
@@ -56,7 +56,7 @@ class PrinterController extends ChangeNotifier {
     required String code,
     required String printer,
   }) async {
-    await _run('Verbindung wird aufgebaut …', () async {
+    await _run('Establishing connection …', () async {
       final dir = await getApplicationSupportDirectory();
       final ca = File('${dir.path}/printer.cer');
       await ca.writeAsBytes(
@@ -99,7 +99,7 @@ class PrinterController extends ChangeNotifier {
         await api.call({'operation': 'disconnect'});
         state['connection'] = 'disconnected';
         error =
-            'Verbindung nicht möglich. Prüfe IP-Adresse, Seriennummer, Zugriffscode und die lokale Netzwerkberechtigung.';
+            'Unable to connect. Check the IP address, serial number, access code, and local network permission.';
       }
     } catch (e) {
       error = e.toString();
@@ -112,7 +112,7 @@ class PrinterController extends ChangeNotifier {
   Future<void> disconnect() async {
     _timer?.cancel();
     if (!_used) return;
-    await _run('Verbindung getrennt', () async {
+    await _run('Disconnected', () async {
       await api.call({'operation': 'disconnect'});
       state = {};
       _lan = null;
@@ -121,14 +121,14 @@ class PrinterController extends ChangeNotifier {
   }
 
   Future<void> control(Map<String, Object?> options) =>
-      _run('Gerätebefehl gesendet — Druckerrückmeldung beachten', () async {
+      _run('Device command sent — Check the printer response', () async {
         await api.call({'operation': 'control', ...options});
       });
 
-  Future<void> command(String command) => _run('Befehl gesendet', () async {
+  Future<void> command(String command) => _run('Command sent', () async {
     await api.call({'operation': 'command', 'command': command});
   });
-  Future<void> loadFiles() => _run('Dateiliste geladen', () async {
+  Future<void> loadFiles() => _run('File list loaded', () async {
     files = ((await api.call({'operation': 'files'}))['files'] as List)
         .cast<Map<String, dynamic>>();
   });
@@ -139,9 +139,7 @@ class PrinterController extends ChangeNotifier {
     required List<int> amsMapping,
     required bool leveling,
   }) => _run(
-    start
-        ? 'Druckauftrag gesendet — Rückmeldung des Druckers beachten'
-        : 'Druckdatei übertragen',
+    start ? 'Print job sent — Check the printer response' : 'Upload print file',
     () async {
       final options = {
         'name': name,
@@ -206,7 +204,7 @@ class PrinterController extends ChangeNotifier {
       await api.call({'operation': 'disconnect'});
       state = {};
       _lan = null;
-      message = 'Verbindung nach Hintergrundwechsel getrennt';
+      message = 'Disconnected after moving to the background';
     } catch (e) {
       error = e.toString();
     }
@@ -223,7 +221,7 @@ class PrinterController extends ChangeNotifier {
       message = success;
     } catch (e) {
       error = e.toString();
-      message = 'Vorgang fehlgeschlagen';
+      message = 'Operation failed';
     } finally {
       busy = false;
       notifyListeners();

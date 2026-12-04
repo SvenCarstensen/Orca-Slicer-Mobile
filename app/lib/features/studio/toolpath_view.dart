@@ -14,7 +14,7 @@ class _ToolpathViewState extends State<ToolpathView> {
   static const initialYaw = .55, initialPitch = .65;
   bool travel = false, spatial = true;
   double yaw = initialYaw, pitch = initialPitch;
-  String colorMode = 'Linientyp';
+  String colorMode = 'Line type';
   final transform = TransformationController();
   @override
   void dispose() {
@@ -56,12 +56,12 @@ class _ToolpathViewState extends State<ToolpathView> {
             if (c.plates.length > 1) _plateChoice(c),
             const Icon(Icons.layers_outlined, size: 56, color: Colors.grey),
             const SizedBox(height: 16),
-            const Text('Platte slicen oder G-Code öffnen'),
+            const Text('Slice a plate or open G-code'),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: c.busy ? null : c.importGcode,
               icon: const Icon(Icons.folder_open),
-              label: const Text('G-Code öffnen'),
+              label: const Text('Open G-code'),
             ),
           ],
         ),
@@ -80,12 +80,12 @@ class _ToolpathViewState extends State<ToolpathView> {
             children: [
               if (c.plates.length > 1) _plateChoice(c),
               Text(
-                'Slicing-Ergebnis · ${Duration(seconds: p.seconds.round()).inHours} h ${(p.seconds / 60).round() % 60} min',
+                'Slicing result · ${Duration(seconds: p.seconds.round()).inHours} h ${(p.seconds / 60).round() % 60} min',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               DropdownButton<String>(
                 value: colorMode,
-                items: ['Linientyp', 'Filament', 'Geschwindigkeit']
+                items: ['Line type', 'Filament', 'Speed']
                     .map((m) => DropdownMenuItem(value: m, child: Text(m)))
                     .toList(),
                 onChanged: (v) => setState(() => colorMode = v!),
@@ -96,17 +96,17 @@ class _ToolpathViewState extends State<ToolpathView> {
                 onSelected: (_) => setState(() => spatial = true),
               ),
               ChoiceChip(
-                label: const Text('Draufsicht'),
+                label: const Text('Top view'),
                 selected: !spatial,
                 onSelected: (_) => setState(() => spatial = false),
               ),
               FilterChip(
-                label: const Text('Fahrwege'),
+                label: const Text('Travel moves'),
                 selected: travel,
                 onSelected: (v) => setState(() => travel = v),
               ),
               IconButton(
-                tooltip: 'Ansicht zurücksetzen',
+                tooltip: 'Reset view',
                 onPressed: () => setState(() {
                   spatial = true;
                   yaw = initialYaw;
@@ -174,7 +174,7 @@ class _ToolpathViewState extends State<ToolpathView> {
                               ? p.layers.length - 1
                               : null,
                           semanticFormatterCallback: (v) =>
-                              'Schicht ${v.round() + 1}',
+                              'Layer ${v.round() + 1}',
                           onChanged: p.layers.length > 1
                               ? (v) => c.setPreviewRange(
                                   v.start.round(),
@@ -198,16 +198,16 @@ class _ToolpathViewState extends State<ToolpathView> {
             spacing: 18,
             children: [
               Text(
-                'Schichten ${firstLayer + 1}–${layer + 1} / ${p.layers.length}',
+                'Layers ${firstLayer + 1}–${layer + 1} / ${p.layers.length}',
               ),
               Text(
                 'Z = ${p.layers[firstLayer].z.toStringAsFixed(2)}–${p.layers[layer].z.toStringAsFixed(2)} mm',
               ),
-              Text('${p.segments} Bewegungssegmente'),
+              Text('${p.segments} movement segments'),
               Text(
                 spatial
-                    ? '3D · Mit Finger oder Pencil ziehen zum Drehen · Mit zwei Fingern zoomen'
-                    : 'Draufsicht · Ziehen zum Verschieben · Mit zwei Fingern zoomen',
+                    ? '3D · Drag with a finger or Pencil to rotate · Pinch to zoom'
+                    : 'Top view · Drag to pan · Pinch to zoom',
               ),
             ],
           ),
@@ -293,7 +293,7 @@ class _Paths extends CustomPainter {
             ? const Color(0xff60656d)
             : mode == 'Filament'
             ? colors[v[8].toInt() % colors.length]
-            : mode == 'Geschwindigkeit'
+            : mode == 'Speed'
             ? HSVColor.fromAHSV(
                 1,
                 240 - (v[9] / 300).clamp(0, 1) * 240,

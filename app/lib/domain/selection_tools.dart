@@ -12,7 +12,7 @@ List<double> selectionBounds(List<SceneObject> objects) {
 /// Align bounding-box faces or centres in printer coordinates.
 List<SceneObject> alignObjects(List<SceneObject> items, int axis, int edge) {
   if (items.isEmpty || axis < 0 || axis > 2 || edge < -1 || edge > 1) {
-    throw const FormatException('Ungültige Ausrichtung.');
+    throw const FormatException('Invalid orientation.');
   }
   final group = selectionBounds(items);
   double anchor(List<double> b) => edge < 0
@@ -34,9 +34,7 @@ List<SceneObject> alignObjects(List<SceneObject> items, int axis, int edge) {
 /// Keep the outer objects fixed and equalise the gaps between their bounds.
 List<SceneObject> distributeObjects(List<SceneObject> items, int axis) {
   if (items.length < 3 || axis < 0 || axis > 2) {
-    throw const FormatException(
-      'Zum Verteilen mindestens drei Objekte auswählen.',
-    );
+    throw const FormatException('Select at least three objects to distribute.');
   }
   final boxes = {for (final o in items) o.id: o.bounds};
   final sorted = [...items]
@@ -49,7 +47,7 @@ List<SceneObject> distributeObjects(List<SceneObject> items, int axis) {
   final gap = (hi - lo - widths.reduce((a, b) => a + b)) / (sorted.length - 1);
   if (gap < -.001) {
     throw const FormatException(
-      'Zu wenig Abstand für überschneidungsfreies Verteilen.',
+      'Not enough space to distribute without overlaps.',
     );
   }
   var cursor = lo;

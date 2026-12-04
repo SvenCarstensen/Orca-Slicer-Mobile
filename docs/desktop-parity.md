@@ -1,52 +1,109 @@
-# Funktionsabgleich mit Bambu Studio
+# Comparison with desktop Bambu Studio
 
-Stand: 4. Dezember 2026. Vergleichsbasis ist der im Projekt enthaltene Desktop-Quellstand `cf1945fdbcd4b12545b6c32d6d1bc220a032834e` (02.09.02.62), kein ungeprüfter Vergleich mit einer späteren Version. Die iPad-App erreicht weiterhin **keine vollständige Desktop-Funktionsgleichheit**.
+As of December 4, 2026. The baseline is the bundled desktop source at `cf1945fdbcd4b12545b6c32d6d1bc220a032834e` (02.09.02.62), not an unchecked later release. The iPad app still **does not have complete desktop feature parity**.
 
-Geprüft wurden die tatsächlichen Menüs und Implementierungen: `Vendor/BambuStudio/src/slic3r/GUI/GUI_Factories.cpp`, `Plater.cpp`, `Gizmos/`, `GLCanvas3D.cpp`, `Calibration*`, `AMS*`, `MultiMachine*` sowie `libslic3r/Model`, `Slicing`, `Preset` und die iPad-Brücken in `Core/`. Ein vorhandenes Einstellungsfeld oder Druckerprofil allein zählt nicht als Nachweis eines vollständigen Arbeitsablaufs oder einer Hardwarefreigabe.
+The comparison examined actual menus and implementations in `Vendor/BambuStudio/src/slic3r/GUI/GUI_Factories.cpp`, `Plater.cpp`, `Gizmos/`, `GLCanvas3D.cpp`, `Calibration*`, `AMS*`, `MultiMachine*`, `libslic3r/Model`, `Slicing`, `Preset`, and the iPad bridges in `Core/`. A settings field or printer preset alone is not evidence of a complete workflow or hardware approval.
 
-## In diesem Arbeitsstand ergänzt
+## Implemented desktop workflows
 
-| Funktion | Verhalten in der iPad-App | Prüfung |
+| Feature | iPad behavior | Validation coverage |
 | --- | --- | --- |
-| Beliebige Mehrfachauswahl | Schalter „Mehrfachauswahl“; Tippen auf Modelle oder Objekteinträge nimmt sie in die Auswahl auf bzw. entfernt sie. Gemeinsame Griffe bleiben nutzbar. | Widgettest mit Viewport-Rückkanal; bestehende native Griff-Tests bleiben separat. |
-| Kopieren/Ausschneiden/Einfügen | App-interne Objektzwischenablage, auch zwischen Platten und Projekten; gemeinsame Duplikate, eigene IDs, ein Undo-Schritt. Transformation, Material und Objekteinstellungen bleiben erhalten. | Gruppen mit Spiegelung, Drehung, Objekteinstellungen und Höhenbereichen; Undo/Redo. |
-| Ausrichten/Verteilen | Minimale Kante, Mitte oder maximale Kante auf X/Y/Z; gleiche Zwischenräume ab drei Objekten, Außenobjekte bleiben fest. | Transformierte Weltgrenzen, Abstände und unberührte Objekte. |
-| Zentrieren/Einpassen/Einheiten | Gruppe zentrieren, proportional in den nutzbaren Bauraum einpassen, Zoll/mm umrechnen, Auswahl auf andere Platte verschieben. Einpassen lehnt eine Kollision mit Ausschlusszonen ab. | Bauraum, Bodenkontakt, Umkehrbarkeit, Undo. |
-| Eigene Prozess- und Filamentprofile | Effektive Werte über das originale native Konfigurationsmodell erfassen; lokal atomar speichern, wieder wählen, löschen sowie Bibliothek als JSON importieren/exportieren. Ein Filamentprofil erfasst einen Slot. | Persistenz, native Datentypen, zwei Filamentslots, Schutz bestehender Bibliothek bei ungültigen Daten. |
-| Alle Platten slicen | Gefüllte Platten nacheinander slicen; je Platte echte `.gcode`-, `.gcode.3mf`- und Vorschau-Dateien. Plattenwechsel erhält Ergebnisse; Szenen-/Profiländerungen verwerfen alle Ergebniszuordnungen. | Zwei native Slices, leere Platte, Navigation, Änderung und Abbruch zwischen Platten. |
-| Mehrere Druckpakete exportieren | Fertige Platten gemeinsam über den iPad-Teilen-Dialog ausgeben. Es bleiben einzelne Druckpakete je Platte. | Paketdateien im Integrationstest; der Versand an ein externes Ziel erfolgt durch den Nutzer. |
-| Adaptive Schichthöhen | Originaler Bambu-Algorithmus mit Qualitäts-/Geschwindigkeitsfaktor und optionaler Glättung. Anzeige der gespeicherten Kurve, Zurücksetzen, Speicherung im iPad-3MF und Übergabe an den Slicer. | Kugelmodell, echte variable Z-Abstände im G-Code, 3MF-Durchlauf. |
-| Modell vereinfachen | Originale Quadric-Edge-Collapse-Implementierung mit Dreiecksziel. Ergebnis wieder slicebar; Undo stellt Original und Schichthöhenprofil wieder her. | Native Reduktion und anschließendes Slicing. |
+| Arbitrary multi-selection | Multi-select toggles models/list entries; shared handles remain available | Widget viewport callbacks; separate native handle tests |
+| Copy/cut/paste | App-internal clipboard across plates/projects; independent IDs and one undo step; preserves transforms, materials, object settings | Mirrored/rotated groups, overrides, height ranges, undo/redo |
+| Align/distribute | Minimum edge, center, maximum edge on X/Y/Z; equal gaps for at least three objects, outer objects fixed | Transformed world bounds, spacing, unaffected objects |
+| Center/fit/units | Center group, uniformly fit usable build volume, convert inches/mm, move selection between plates; rejects exclusion-zone collisions | Build volume, bed contact, reversibility, undo |
+| User process/filament presets | Effective values through native configuration; atomic local storage, selection, deletion, JSON library import/export; one filament slot per preset | Persistence, native types, two filament slots, invalid-import protection |
+| Slice all plates | Sequential nonempty plates; separate real G-code, print 3MF, and preview per plate; navigation preserves results; edits invalidate mappings | Two native slices, empty plates, navigation, edits, cancellation between plates |
+| Export multiple packages | iPad share sheet with individual packages | Package files checked; the user chooses the external destination |
+| Adaptive layers | Original Bambu algorithm with quality/speed and smoothing; curve display/reset, iPad 3MF persistence, native slicing | Sphere, actual variable G-code Z spacing, 3MF round trip |
+| Simplification | Original quadric edge collapse with triangle target; sliceable result; undo restores geometry and layer profile | Native reduction followed by slicing |
 
-Die Zwischenablage enthält Modelle innerhalb der laufenden App und ist kein systemweiter 3MF-Austausch. Benutzerprofile sind lokal und an den ausgewählten Drucker-/Düsenpreset gebunden. Der Bibliotheks-JSON-Export ist ein iPad-App-Format, kein behauptetes Desktop-Preset-Bundle. Adaptive Kurven ersetzen numerische Höhenbereiche; Drehung, Skalierung, Geometrie- und Druckerwechsel löschen die betroffene Kurve, damit keine geometrisch veraltete Kurve weiterverwendet wird. Die Vereinfachung übernimmt die sichtbare Geometrie; Transformationswerte werden dabei in die neue Geometrie eingerechnet.
+Clipboard exchange is app-local. User presets are bound to printer/nozzle presets; their JSON format is not a desktop preset bundle. Adaptive curves replace numeric ranges and are invalidated by rotation, scaling, geometry changes, or printer changes. Simplification bakes the visible transformations into new geometry.
 
-## Verbleibende Unterschiede
+## Remaining differences
 
-| Desktop-Bereich | Bestehender iPad-Stand | Noch fehlend oder eingeschränkt |
+| Desktop area | Existing iPad implementation | Missing or limited |
 | --- | --- | --- |
-| Arbeitsfläche | Einzel-/Gruppentransformation, Spiegeln X, Auswahl, Platten, Anordnen, Ausrichten, Objektliste | Flächenauswahl zum Auflegen, freie Auswahlrahmen, Platten automatisch füllen, vollständige Desktop-Packstrategie, einzelne Instanzen als verknüpfte Kopien, komplette Assembly-Hierarchie. |
-| Modellaufbau | Hauptobjekte mit editierbaren Bauteilen, negativen Volumen, Parameter-Modifikatoren und Stützverstärkern/-blockern; gemeinsame oder einzelne Transformation, Duplizieren und 3MF-Persistenz | Ein Hierarchielevel; Volumen über Grundkörper erzeugen. Freie Assembly-Hierarchien, importierte Modifikatornetze und Desktop-3MF-Übernahme fehlen. |
-| Malwerkzeuge | Facettenpinsel für Filament, Stützen, Naht und Fuzzy Skin; Touch/Pencil, Radius, Radierer, Undo, native Slicer-Annotationen und Bambu-3MF-Ausgabe | Ganze vorhandene Dreiecke statt adaptiver Unterteilung; kein Smart Fill, Höhenband, Konturpinsel oder Texturmalen. Vorschaupalette nutzt derzeit vier wiederholte Farben. |
-| Schnitt/Geometrie | Interaktive Schnittebene mit XYZ-Pfeilen und X/Y-Drehringen, numerische Position/Neigung, geschlossene Schnittflächen, Auswahl der Hälften, auf Schnittfläche ablegen, Steckstift mit Passlöchern sowie durchgehender Schwalbenschwanz mit einstellbarer Passung; native Vereinfachung | Keine Schnitte durch Assembly-Volumen. Bis 16 frei positionierbare Steckstifte bzw. eine verschieb- und drehbare durchgehende Schwalbenschwanzführung; keine Sammlung kurzer Schwalbenschwanzverbinder. Topologieänderungen verwerfen Bemalung/Höhenkurven; Undo stellt sie wieder her. Oberflächenglättung, Messwerkzeug, Brim-Ears und Oberflächentext fehlen. |
-| Dateien/Projekte | STL, native 3MF/STEP/OBJ/AMF/SVG-Leser, iPad-Projektformat im 3MF | Desktop-3MF wird teilweise abgeflacht: Instanzen eines Objekts können zu einer Geometrie werden, Bemalung/Modifikatoren/Assets fehlen. iPad-Plattenzuordnung liegt in einer eigenen Erweiterung; Desktop wertet sie nicht vollständig aus. STEP/OBJ/AMF benötigen weitere Testabdeckung. |
-| Profile | Systemkatalog, native Einstellungen, lokale Prozess-/Filamentbenutzerprofile | Eigene Maschinenprofile mit Assistent, Desktop-Preset-Bundle-Import, Vergleich/Vererbung, Kontosynchronisation, automatischer Abgleich mit physischen AMS-/Düseninventaren. |
-| Mehrmaterial/Düsen | Bis 16 Projektfilamente, Materialwechsel, AMS-Quellen im Druckdialog | Vollständiges Mapping mehrerer physischer Extruder/Düsen, automatische Spülvolumen-Berechnung und spezielle Rack-/Laser-/Schneideabläufe. Alle Profile aufzulisten bestätigt diese Funktionen nicht. |
-| Slicing | Originaler Kern, mehrere Platten, Stützen, Objekt-/Prozesswerte, variable und adaptive Höhen | Manuelles Malen/Glätten der Höhenkurve direkt am Modell, feinere Hintergrundauftragssteuerung und Desktop-Multiplattenpaket. Begrenzung auf 600.000 Projektdreiecke und 100 MB beim Import. |
-| Vorschau | Tatsächliche Werkzeugwege, Schichtwahl, Linien-/Material-/Geschwindigkeitsfarben, drehbare Linienansicht, Plattenwahl | Volumetrische Extrusionsdarstellung, vollständige Desktop-Legenden/Filter, einzelne Werkzeugwegabschnitte, interaktive Pausen/Farbwechsel, genaue Material-/Kostenaufschlüsselung. |
-| LAN-Geräte | OBN MQTT/TLS, Status, Temperatur/Lüfter/Licht/Geschwindigkeit, FTPS-Liste/Upload/Druckstart; AMS Laden/Entladen, RFID, Leseroptionen, Spulenwechsel, Pause/Fortsetzen/Abbruch; Trocknung für AMS 2 Pro und AMS HT | Neue AMS-Befehle offline geprüft; Hardwaretest ausstehend. Filamentwechsel: AMS-Adressen 0–15, Slots 0–3. Trocknung verwendet die tatsächlich gemeldete AMS-ID, einschließlich HT-ID 128, und benötigt Firmware-Freigabe. Rack-/separate Trocknermodule, Trocknungsstart während eines Drucks, automatische Materialzuordnung, Dateidownload/-löschen, Firmwareverwaltung und Gerätesuche-UI fehlen. |
-| Kamera | LAN-MJPEG-/RTSPS-Liveansicht, Vollbild, Empfangsdiagnose; Aufnahme und Zeitraffer am Drucker schalten | Cloud-Livebild benötigt signierte Freigaben; nicht integriert. Keine lokale iPad-Aufzeichnung oder Medienverwaltung. Aufnahmebefehle müssen mit Modell/Firmware/Speicherkarte geprüft werden. |
-| Kalibrierung | Maßwürfel und interne Bett-/Vibrations-/Geräuschkalibrierung | Flow-/Pressure-Advance-Testreihen, Ergebnisbewertung, Persistenz je Material und modellabhängige weitere Assistenten. |
-| Cloud/MakerWorld | Anmeldung, sichere Sitzung, Kontogeräte, Telemetrie, paginierter Druckverlauf mit Gerätefilter; vorbereiteter Upload-/Druckstartcode | Offiziell nutzbare mobile Cloud-Druckidentität/API und reale Kontotests fehlen. Verlauf verwendet OBNs bestehenden HTTP-Vertrag und kann serverseitig abgelehnt werden. MakerWorld, Remote-Kamera, Kontoprofile/-projekte und Flottenfunktionen fehlen. Partnerantwort ausstehend. |
-| Android | Dart-Domäne und Flutter-UI wiederverwendbar | NDK-Build, GPU-/Kamera-/Login-Adapter, Android-Keystore, Dateiaustausch und Gerätetests. Die iOS-Implementierung ist keine fertige Android-App. |
+| Workspace | Individual/group transforms, mirror X, selection, plates, arrange/orient, object list | Face selection for lay-flat, marquee selection, automatic plate filling, full desktop packing, linked instances, full assembly hierarchy |
+| Model structure | Editable parts, negative volumes, parameter modifiers, support enforcers/blockers; individual/group transforms, duplication, 3MF persistence | One hierarchy level; primitive-based volumes; imported modifier meshes and desktop 3MF volume import missing |
+| Painting | Facet brush for filament/support/seam/fuzzy skin; touch/Pencil, radius, eraser, undo, native annotations, Bambu 3MF output | Existing triangles only; no adaptive subdivision, Smart Fill, height bands, contour brush, texture painting; four repeating preview colors |
+| Cuts/geometry | Interactive XYZ plane handles and X/Y tilt rings, numeric values, closed cut surfaces, half selection, lay-flat, dowels/sockets, through dovetail and clearances, simplification | No assembly-volume cuts; up to 16 dowels or one movable/rotatable through dovetail, not multiple short dovetail connectors; topology changes reset painting/height profiles (undo restores); no surface smoothing, measurement, brim ears, surface text |
+| Files/projects | STL and native 3MF/STEP/OBJ/AMF/SVG readers; iPad project metadata inside 3MF | Desktop 3MF partially flattened: instances can merge, painting/modifiers/assets missing; custom plate mapping not fully understood by desktop; more STEP/OBJ/AMF coverage needed |
+| Presets | System catalog, native settings, local process/filament presets | Machine-preset wizard, desktop bundle import, comparison/inheritance, account sync, automatic physical AMS/nozzle inventory matching |
+| Materials/nozzles | Up to 16 project filaments, material changes, AMS sources in print dialog | Complete physical extruder/nozzle mapping, automatic flushing-volume calculation, rack/laser/cutter workflows |
+| Slicing | Original core, multiple plates, supports, object/process settings, variable/adaptive layers | Manual painting/smoothing of the height curve, finer background scheduling, desktop multiplate packages; 600,000 project triangles and 100 MB imports |
+| Preview | Actual paths, inclusive two-handle layer range, line/material/speed colors, rotatable 3D lines, plate selection | Volumetric extrusion, complete legends/filters, individual path segments, interactive pauses/color changes, detailed material/cost breakdown |
+| LAN devices | OBN MQTT/TLS, status, temperature/fan/light/speed, FTPS list/upload/start, AMS controls, drying for AMS 2 Pro/HT | Hardware validation pending; filament change addresses 0–15/slots 0–3; drying uses reported AMS IDs including HT 128 and firmware permission; no rack/separate dryers, start-during-print drying, automatic material mapping, file download/delete, firmware management, discovery UI |
+| Camera | LAN MJPEG/RTSPS, full screen, diagnostics, printer recording/timelapse commands | No signed cloud live view, local iPad recording, media management; model/firmware/card validation pending |
+| Calibration | Dimensional cube, internal bed/vibration/noise commands | Flow/pressure-advance test series, evaluation, per-material persistence, device-specific assistants |
+| Cloud/MakerWorld | Sign-in, secure session, account devices, telemetry, paginated/filterable print history, prepared upload/start | Officially usable mobile print identity/API and real-account tests missing; history uses OBN's existing HTTP contract and may be rejected server-side; no MakerWorld, remote camera, account presets/projects, fleet management; partner response pending |
+| Android | Reusable Dart domain and Flutter UI | NDK, GPU/camera/login adapters, Keystore, sharing, device tests; iOS code is not a finished Android app |
 
-Die lokalen Modell-, Projekt-, Vorschau- und Kalibrierungsarbeiten sind nicht durch die ausstehende Partnerantwort gesperrt. Die offenen Bereiche benötigen jedoch jeweils echte Datenmodelle, native Anbindungen und Tests; deaktivierte Menüpunkte würden keine Funktionsgleichheit herstellen.
+Local model/project/preview/calibration work does not depend on the partnership reply. Each remaining area needs real data models, native integrations, and tests; disabled menu items would not establish feature parity.
 
-## Reproduzieren
+## Implementation details
 
-Verifiziert nach Ergänzung von AMS-Trocknung und Schwalbenschwanz: `flutter analyze` ohne Befund; **60 Unit-/Widgettests**, **vier neue Simulator-Integrationstests** für Trocknung/Schwalbenschwanz sowie erneut **vier Simulator-Integrationstests** für Modellbearbeitung/AMS/Kamera erfolgreich. Die **zwölf nativen UIKit-/Metal-Gestentests** waren im vorausgehenden Arbeitsstand erfolgreich. Die zehn früheren Desktop-/Material-/Transformations-/Ausrichtungs-Integrationstests waren im vorausgehenden Arbeitsstand erfolgreich. Native Bibliotheken für Simulator und Gerät, normaler Simulator-Build sowie unsignierter iOS-Release-Build erfolgreich. Im vorausgehenden Arbeitsstand wurde die normale App auf beiden M5-Simulatoren (11 und 13 Zoll, iPadOS 27) installiert und gestartet. In der 13-Zoll-App wurden ein tatsächlicher Pinselstrich mit sichtbarer roter Stützblockierung und das Anlegen eines Parameter-Modifikators geprüft. Reale iPad-Hardware, Pencil-Eingabe und physische Drucker sind damit nicht geprüft; eine Geräteinstallation braucht eigenes Code-Signing.
+### Painting, volumes, and device extensions
+
+Introduced December 3, 2026. **Paint model**, **Add / edit volume**, and **Advanced cut / connectors** are in Prepare → Model tools. A stroke paints one part; two fingers move the view. Four painting annotations pass through original `TriangleSelector` into native `FacetsAnnotation`, including standard Bambu 3MF data, not only `Metadata/ipad-studio.json`.
+
+Volumes appear under their parent, remain independently transformable, and move/copy with the parent. Parameter modifiers provide local infill/walls and other valid object overrides. Negative volumes may extend outside a part. STL export rejects projects with volumes and recommends 3MF to avoid losing cutouts. Lossless re-import is for iPad-native projects; standard desktop 3MF remains limited.
+
+AMS changes require a confirmed target temperature and optional extruder. Active printing blocks load/unload, RFID reread, and reader settings. Device responses are shown separately from “sent”. Recording and timelapse store on the printer. History retrieves 20 jobs per page, keeps the previous page after errors, and does not use print-signing keys. Real device/account checks remain pending.
+
+Tests include `app/test/model_editing_test.dart`, `app/integration_test/model_editing_test.dart`, history cases in `app/test/cloud_print_test.dart`, and native brush tests in `app/ios/RunnerTests/RunnerTests.swift`. Integration checks read saved projects with the original Bambu 3MF reader without the iPad extension, inspect actual sliced filament changes/local infill/holes/cut parts, and generate network commands without connecting to a printer.
+
+### AMS drying and dovetails
+
+Device → **AMS drying** shows detected units, temperature, relative humidity, minutes remaining, phase, and blocking reasons. Start sends `ams_filament_drying` mode 1 for 1–72 hours; stop uses mode 0. Pinned desktop limits are AMS 2 Pro 45–65 °C and AMS HT 45–85 °C. Users must choose settings compatible with all filaments and spools; no high material temperature is chosen automatically.
+
+At send time the native bridge checks `print.fun2` bit 5, AMS type/phase from `info`, and `dry_sf_reason`. Old AMS/AMS lite and unknown types cannot start drying. Power/filament blocks are displayed and respected; `close_power_conflict` and `rotate_tray` remain false. Start requires an idle printer; stop can remain available during printing. Telemetry determines success: the UI does not optimistically claim “Drying” on send. Humidity-controlled programs, spool rotation, and rack/multizone dryers are absent. Sources: `DevDryer.cpp`, `DevFilaSystem.cpp`, `AMSDryControl.cpp`, OBN `research/12.07-ams-filament.md`.
+
+The dovetail exposes narrow width, full joint height, flank angle, direction, position, width clearance, and depth clearance. Both halves are kept and slide together sideways. Original `Cut::perform_with_groove` operates in joint-local coordinates. Welding at 0.00001 mm and native union remove internal faces before transforming back. Invalid, oversized, or out-of-area joints fail without project changes; undo restores the entire operation. Physical fit depends on printer/material and is untested.
+
+`app/test/ams_drying_test.dart` and `app/integration_test/drying_dovetail_test.dart` use simulated telemetry and real native command generation without MQTT. Geometry cases cover straight/tilted cuts, closed meshes, clearance volume loss, undo, and slicing.
+
+### Interactive plane and connector handles
+
+Cut mode accepts one printable parent without volumes. XYZ arrows translate and X/Y rings tilt; targets are at least 44 points with offset camera-facing alternatives. Yellow plane/intersection, blue/orange halves, and connector wire outlines update during gestures. Material removal and clearances are computed only by the actual cut. Numeric options update the same draft. Plane positions use bed coordinates; connector positions use its local basis. Reset restores the centered horizontal plane while preserving connector options.
+
+Handles modify no mesh buffers. Cut commits one project undo step; Cancel/Escape discards the draft. Selection, plate/tab, and geometry changes exit cut mode. Camera, zoom, resizing, and backgrounding cancel active gestures while preserving the last committed draft. Scene revision and draft version reject stale callbacks. Bounds checks disable cutting before native geometry validation.
+
+Connector mode provides numbered free-drag markers, U/V axis handles, and an orange dovetail rotation handle. Near edge-on planes restrict free drag to the visible direction while offset axis handles expose both axes. Up to 16 dowels support individual selection/add/remove, with at least one retained. Numeric options edit the selected position only; diameter/depth/clearance are shared. One through dovetail supports position and direction. Handles and native cuts share the explicit basis even on tilted/downward planes. Preview commits to the draft on release, never to the model. Overlapping dowels/out-of-bounds holes are rejected early; sufficient material through both insertion depths is checked by the native cut.
+
+The Flutter data/platform-channel contract is reusable for Android; the current native handles/preview use UIKit and Metal.
+
+### Rotatable preview and layer interval
+
+Preview starts in 3D. A finger/Pencil drag rotates the bed and paths; pinch zooms. Top view pans; 3D restores rotation. Reset restores initial perspective/zoom and preserves the layer range. Layers, travel moves, and colors are independent of the camera.
+
+The lower handle selects the first visible layer and the upper the last, both inclusive. Slicing, G-code import, and changing plate previews select the full range. Joined handles show exactly one layer and can separate again. A one-layer result disables the slider but remains visible. The previous “Up to layer” switch is removed; selected layers use full color, and layers outside the interval are hidden. Layer/Z ranges are displayed. These operations do not change models or print files.
+
+## Validation history
+
+These entries describe the snapshots tested at the time, not a claim that every historical suite was rerun for every later change. All physical iPad, Apple Pencil, printer, heating, and printed-fit validation remains pending. Device installation requires signing.
+
+| Snapshot | Automated/build evidence | Manual simulator evidence |
+| --- | --- | --- |
+| Painting and initial device work | 12 native gesture tests; earlier 10 desktop/material/transform/orientation integrations; simulator/device native libraries and unsigned release builds | Normal app launched on 11- and 13-inch M5 simulators, iPadOS 27; visible red support-blocking brush stroke and parameter modifier creation on 13-inch |
+| AMS drying / dovetail | Analyze clean; 60 unit/widget tests; 4 new drying/dovetail integrations plus 4 model/AMS/camera integrations; native simulator/device libraries, normal simulator build, unsigned release | 20 mm cube cut with dovetail and lay-flat, arranged, sliced to 60 layers; scrolled flank-angle/direction/depth-clearance dialog; logs `Build/validation/ams-dovetail/` |
+| Interactive plane, December 3 | Analyze clean; 65 unit/widget tests, 15 native tests, one new plane/dovetail/slice/undo integration; simulator debug and unsigned device release | Z moved 10.00→13.60 mm; outside plane disabled Cut; X tilt −41.427° checked numerically; two laid-flat/arranged parts sliced to 83 layers; logs `Build/validation/cut-plane/` |
+| Interactive connectors, December 4 | Analyze clean; 70 unit/widget tests, 18 native tests, 3 new connector integrations plus 5 model/plane integrations; native simulator/device, simulator debug, unsigned device release | U handle 4.466 mm, free drag to U −4.338/V −0.783 mm; second dowel moved independently, original reselected; two halves/two dowels and undo. Dovetail U 1.252/V 1.434 mm, direction 8.870°, two halves laid flat/arranged and sliced to 60 layers; logs `Build/validation/cut-connectors/` |
+| Rotatable preview, December 4 | Analyze clean; 73 unit/widget tests; simulator build | 100-layer cube starts in 3D; direct drag rotates bed/paths; layer 100→55; reset restores view and keeps layer 55; logs `Build/validation/preview-rotation/` |
+| Inclusive layer range, December 4 | Analyze clean; 75 unit/widget tests; simulator debug; five focused preview tests rerun | 100-layer cube reduced to layers 29–71, then restored to 1–100 with full model; logs `Build/validation/layer-range/` |
+
+Plane tests cover portrait/landscape, stale gestures, cancellation, validation, unchanged mesh/undo during previews, native translation/tilt/offset handles, single commit, scene/background changes, and touch/stylus input routing. Connector tests inspect actual holes on oblique planes, translated/rotated dovetails, closed meshes, slicing, undo, atomic rejection, independent selection, and unchanged geometry buffers; the toolbar is covered in both 11-inch orientations. Preview tests use actual Flutter touch/stylus gestures and rendered pixels to check rotation, pinch, both inclusive bounds, merged/separated handles, and the disabled single-layer case.
+
+## English interface and documentation
+
+The December 4 English update translates app-owned Flutter UI, accessibility labels, permission descriptions, native Swift/C++ errors, and all project documentation. English is recorded as the ongoing project language in `AGENTS.md`. User content, upstream preset names, protocol identifiers, third-party sources, and license texts are preserved. The simulator capture harness suppresses secure-storage reads without deleting or changing existing credentials.
+
+Validation: `flutter analyze` reported no issues; 75 unit/widget tests, the documentation simulator integration, and the normal simulator debug build passed. Native simulator libraries were rebuilt. Five current captures show Prepare, interactive connectors, full 3D preview, an inclusive layer interval, and the signed-out/disconnected device UI. The system status-bar date uses the simulator system language.
+
+## Reproduction
 
 ```sh
-# Nach C++-Änderungen, vom Projektverzeichnis:
+# From the project root after C++ changes:
 .tools/bin/cmake --build Build/iphonesimulator/engine --parallel 4
 python3 scripts/build_network.py --sdk iphonesimulator
 python3 scripts/package_engine.py --sdk iphonesimulator
@@ -54,84 +111,10 @@ cd app
 flutter analyze --no-pub
 flutter test --no-pub
 flutter test --no-pub integration_test/drying_dovetail_test.dart -d <iPad-Simulator-ID>
-flutter test --no-pub integration_test/model_editing_test.dart -d <iPad-Simulator-ID>
-```
-
-Der Integrationstest verwendet ausschließlich lokale Geometrie, Slicing, Dateien und temporäre Benutzerprofile. Er meldet sich nicht an und sendet nichts an Drucker. Danach die normale App mit `flutter build ios --simulator --debug --no-pub --target lib/main.dart` bauen und installieren; ein Integrationstest startet eine eigene Testanwendung.
-
-## Modell- und Geräteausbau vom 3. Dezember 2026
-
-Unter „Vorbereiten“ → Modellwerkzeuge stehen „Modell bemalen“, „Zusatzvolumen hinzufügen / bearbeiten“ und „Erweiterter Schnitt / Steckverbinder“ zur Verfügung. Beim Malen bewegt ein Finger oder der Pencil den Flächenpinsel, zwei Finger bewegen die Ansicht. Gemalt wird in einem Zug auf einem Bauteil. Die vier Annotationen werden über den originalen `TriangleSelector` in die entsprechende native `FacetsAnnotation` übertragen. Auch die Standarddaten der gespeicherten Bambu-3MF enthalten diese Markierungen, nicht nur `Metadata/ipad-studio.json`.
-
-Zusatzvolumen sind in der Objektliste ihrem Hauptobjekt zugeordnet. Ihre Griffe und numerischen Transformationen bleiben einzeln verwendbar; das Hauptobjekt nimmt sie bei Transformationen und beim Kopieren mit. Parameter-Modifikatoren erlauben insbesondere lokale Fülldichte und Wandanzahl, weitere gültige Optionen über den Objektbereich. Negative Volumen dürfen über das Bauteil hinausragen. STL-Export von Projekten mit Modifikatoren/Negativvolumen wird mit Verweis auf 3MF abgelehnt, statt die Aussparungen stillschweigend zu verlieren. Standard-Desktop-3MF-Import bleibt eingeschränkt; die verlustfreie Rückübernahme gilt für die iPad-eigenen Projekte.
-
-Der Schnitt verwendet eine Position und zwei Neigungswinkel. Optional erzeugt er zwei passende Bohrungen und einen separat druckbaren Steckstift; dessen Durchmesser, Einstecktiefe, Spiel und Position sind einstellbar. Verbinderpositionen außerhalb des Modells werden abgewiesen. Die Teile anschließend anordnen. Dieser Ablauf ist kein vollständiger Ersatz für sämtliche Desktop-Schnittwerkzeuge.
-
-AMS-Filamentwechsel erfordern eine vom Benutzer bestätigte Zieltemperatur, bei Bedarf mit Extruderauswahl. Ein laufender Druck sperrt Laden/Entladen, RFID-Neulesen und Leseroptionen. Die UI zeigt die vom Drucker empfangene Befehlsantwort; „gesendet“ ist keine Bestätigung der Ausführung. Aufnahme und Zeitraffer speichern auf dem Drucker. Der Cloud-Druckverlauf lädt 20 Einträge pro Seite, hält bei Abfragefehlern die letzte Seite und verwendet keine Druck-Signaturschlüssel. Live-Tests dieser neuen Netzwerkabläufe stehen aus.
-
-Neue Prüfungen: `app/test/model_editing_test.dart`, `app/integration_test/model_editing_test.dart`, Verlaufstests in `app/test/cloud_print_test.dart` und native Pinseltests in `app/ios/RunnerTests/RunnerTests.swift`. Der Integrationstest liest gespeicherte Projekte zusätzlich mit dem originalen Bambu-3MF-Leser ohne iPad-Erweiterung, prüft reale Filamentwechsel, lokal geänderte Fülldichte, ausgesparte Bohrungen und slice-bare Schnittteile. Netzwerkprüfungen erzeugen Befehle ohne eine Druckerverbindung.
-
-## AMS-Trocknung und Schwalbenschwanz
-
-Unter „Gerät“ → „AMS-Trocknung“ werden erkannte Einheiten mit Temperatur, relativer Feuchte, Restzeit und Trocknungsphase angezeigt. Start öffnet einen Dialog für Material, Temperatur und Dauer, Stopp sendet `ams_filament_drying` mit Modus 0. Der Start verwendet Modus 1 und 1–72 Stunden. Grenzen aus dem Desktop-Quellstand: AMS 2 Pro 45–65 °C, AMS HT 45–85 °C. Keine automatisch gewählte hohe Materialtemperatur: Vorgaben müssen zu sämtlichen eingelegten Filamenten und Spulen passen.
-
-Die native Brücke prüft beim Senden die aktuelle Telemetrie (`print.fun2`, Bit 5; AMS-Typ und Trocknungsphase aus `info`, Sperrgründe aus `dry_sf_reason`). Bei alten AMS/AMS lite und nicht erkannten Typen bleibt der Start deaktiviert. Leistungs- und Filamentsperren werden angezeigt und nicht überschrieben; `close_power_conflict` und `rotate_tray` bleiben false. Start ist auf einen ruhenden Drucker beschränkt, Stopp bleibt bei laufendem Druck möglich. Die Geräteantwort und Telemetrie entscheiden über Erfolg; keine optimistische Anzeige „Trocknet“ unmittelbar nach dem Senden. Feuchtegesteuertes Trocknen, Spulenrotation und separate Rack-/Mehrzonen-Trockner sind noch nicht angebunden. Die Hardwareprüfung steht aus. Grundlage: `DevDryer.cpp`, `DevFilaSystem.cpp`, `AMSDryControl.cpp` und OBN `research/12.07-ams-filament.md`.
-
-Unter „Vorbereiten“ → „Modellwerkzeuge“ → „Erweiterter Schnitt / Steckverbinder“ → „Schnittoptionen“ lässt sich „Schwalbenschwanz“ als Verbindung wählen. Breite der schmalen Seite, gesamte Verzahnungshöhe, Flankenwinkel, Ausrichtung, Position sowie Breiten- und Tiefenspiel sind numerisch einstellbar. Beide Hälften bleiben erhalten und werden später seitlich ineinandergeschoben. Der originale `Cut::perform_with_groove` erzeugt die Führung; die Berechnung erfolgt im lokalen Koordinatensystem der Führung. Verschweißen mit 0,00001 mm Auflösung und anschließende native Vereinigung entfernen innenliegende Schnittflächen vor dem Zurücktransformieren. Zu große, ungültige oder außerhalb des Schnittbereichs liegende Verbindungen werden ohne Änderung des Projekts abgewiesen. Die gesamte Operation ist rückgängig machbar. Ein echter Passungstest am gedruckten Teil bleibt material- und druckerabhängig.
-
-Prüfdateien: `app/test/ams_drying_test.dart` und `app/integration_test/drying_dovetail_test.dart`. Die AMS-Prüfungen im iPad-Simulator verwenden ausdrücklich simulierte Telemetrie und den echten nativen Befehlsaufbau ohne MQTT-Verbindung. Die Geometrieprüfungen kontrollieren gerade und geneigte Schnitte, geschlossene Netze, Volumenverlust durch Passungsspiel, Undo und anschließendes Slicing.
-
-Abschlussprüfung im 13-Zoll-M5-Simulator (iPadOS 27): Die normale App wurde neu installiert und gestartet. In der Oberfläche wurde ein 20-mm-Quader angelegt, mit Schwalbenschwanz und „Auf Schnittflächen ablegen“ geteilt, angeordnet und erfolgreich geslict (60 Schichten). Der Dialog einschließlich Flankenwinkel, Ausrichtung und Tiefenspiel wurde per Wischgeste geprüft. Simulator-Debug-Build und unsignierter iOS-Release-Build sind erfolgreich; die App bleibt mit dem Testmodell im 13-Zoll-Simulator geöffnet. Reale AMS-Heizung und Passung gedruckter Teile wurden nicht getestet. Prüfprotokolle liegen lokal unter `Build/validation/ams-dovetail/`.
-
-
-## Interaktive Schnittebene
-
-„Schneiden“ und „Erweiterter Schnitt / Steckverbinder“ starten jetzt einen nichtmodalen Schnittmodus für ein einzelnes druckbares Hauptobjekt ohne Zusatzvolumen. „Ebene verschieben“ bietet XYZ-Pfeile, „Ebene neigen“ zwei Drehringe um die Druckerachsen X und Y. Direkt mit Finger oder Apple Pencil ziehen, ohne langes Halten. Die Treffbereiche sind mindestens 44 Punkte breit; eine zur Kamera gerichtete Achse erhält einen versetzten Griff. Außerhalb der Griffe bleibt das Drehen der Ansicht möglich, zwei Finger zoomen.
-
-Die gelbe Fläche und die gelbe Kontaktlinie am Modell folgen der Ebene; oberhalb wird das ausgewählte Modell blau, unterhalb orange dargestellt. Zusätzliche Drahtkonturen zeigen die Steckstiftbohrungen bzw. das nominelle Schwalbenschwanzprofil; die Materialabtragung und das Passungsspiel werden beim eigentlichen Schnitt berechnet. „Schnittoptionen“ übernimmt numerische Position/Neigung und die bisherigen Hälften-/Steckstift-/Schwalbenschwanzparameter in denselben Entwurf. Die Position bezieht sich auf Druckbettkoordinaten, Verbinderpositionen auf die Schnittebene. „Schnittebene zurücksetzen“ stellt die horizontale Ebene durch die Modellmitte wieder her und erhält die Verbinderoptionen.
-
-Die Griffe verändern nur den Entwurf und keine Modellpuffer. „Schneiden“ führt den nativen Schnitt mit einem Projekt-Undo-Schritt aus. „Abbrechen“ bzw. Escape verwirft den Entwurf. Andere Auswahl, Platten-/Tabwechsel und Geometrieänderungen beenden den Schnittmodus. Kamerawechsel, Zoom, Fenstergrößenwechsel und App-Hintergrund verwerfen eine laufende Griffgeste; die zuletzt übernommene Ebeneneinstellung bleibt erhalten. Szenenrevision und Entwurfsversion verhindern, dass verspätete Gesten eine zurückgesetzte oder inzwischen geänderte Ebene überschreiben. Außerhalb der Modellgrenzen ist „Schneiden“ deaktiviert; zusätzliche Geometrieprüfungen erfolgen im nativen Schnittwerkzeug.
-
-Die Flutter-Daten und Plattformkanal-Schnittstelle sind für eine spätere Android-Ansicht wiederverwendbar. Die native Umsetzung der Griffe und der Vorschau liegt derzeit in UIKit/Metal.
-
-Verifiziert am 3. Dezember 2026: **65 Unit-/Widgettests**, **15 native UIKit-/Metal-Tests** und **ein neuer Simulator-Integrationstest** für den Ebenenentwurf mit anschließendem Schwalbenschwanzschnitt, Slicing und Undo erfolgreich; `flutter analyze` ohne Befund. Simulator-Debug- und unsignierter Geräte-Release-Build erfolgreich. Manueller Test im 13-Zoll-M5-Simulator: Z-Griff von 10,00 auf 13,60 mm verschoben; Außenlage sperrt Schneiden; X-Ring auf −41,427° geneigt und Wert im Optionsdialog geprüft; zwei Teile erzeugt, auf Schnittflächen abgelegt, angeordnet und mit 83 Schichten geslict. Die normale App bleibt mit diesem Ergebnis geöffnet. Die fünf neuen Flutter-Tests umfassen Hoch-/Querformat, veraltete Gesten, Abbruch, Datenvalidierung und unveränderte Modell-/Undo-Daten während der Vorschau. Die drei neuen nativen Tests prüfen Translation, Neigung, kameraseitige Ersatzgriffe, Einmal-Übernahme, Szenenwechsel, Hintergrund und Eingabefreigabe für Touch/Stylus. Ein echter Apple Pencil wurde nicht physisch getestet. Prüfprotokolle: `Build/validation/cut-plane/`.
-
-
-## Verbinder direkt am Modell positionieren
-
-Im Schnittmodus den Typ „Steckstifte“ oder „Schwalbenschwanz“ wählen und „Verbinder positionieren“ aktivieren. Nummerierte Marker lassen sich mit Finger oder Apple Pencil direkt auf der Schnittebene ziehen. Die roten/grünen U-/V-Griffe begrenzen die Bewegung auf eine lokale Ebenenachse. Der orange Drehgriff ändert die Richtung der Schwalbenschwanzführung. Die Treffbereiche haben 44 Punkte Durchmesser. Bei einer fast seitlich sichtbaren Ebene bewegt freies Ziehen nur die sichtbare Achse; die versetzten U-/V-Griffe machen auch die andere Achse erreichbar. Ziehen außerhalb der Griffe dreht die Ansicht, zwei Finger zoomen.
-
-Bis zu 16 Steckstifte können ergänzt, einzeln ausgewählt, verschoben und entfernt werden; mindestens ein Stift bleibt bei aktivem Steckstifttyp erhalten. Die Auswahl funktioniert auch über „Stift 1 …“ in der Werkzeugleiste. „Schnittoptionen“ bearbeitet nur die Position des ausgewählten Stifts und erhält die anderen Positionen. Durchmesser, Einstecktiefe und Spiel gelten für alle Stifte. Ein Schwalbenschwanz ist weiterhin eine durchgehende Führung pro Schnitt, deren Position und Richtung jetzt direkt einstellbar sind. U/V beziehen sich auf die Schnittebene, nicht auf Druckbett-X/Y.
-
-Griffe und nativer Schnitt verwenden dieselbe explizite Ebenenbasis, auch bei schrägen oder nach unten gerichteten Ebenen. Die Positions- und Winkelvorschau aktualisiert sich während der Geste; erst Loslassen übernimmt sie in den Entwurf. Die Modellgeometrie ändert sich erst mit „Schneiden“. Abbruch, Auswahlwechsel und verspätete Rückmeldungen sind wie bei der Schnittebene abgesichert. Überschneidende Stifte und Bohrungen außerhalb der Modellgrenzen sperren den Schnitt bereits im Entwurf. Die tatsächliche Geometrieprüfung verlangt zusätzlich ausreichendes Material über die Einstecktiefe in beiden Hälften; Hohlräume oder unpassende Querschnitte können deshalb erst beim Schnitt abgewiesen werden.
-
-
-Verifiziert am 4. Dezember 2026: **70 Unit-/Widgettests**, **18 native UIKit-/Metal-Gestentests**, **drei neue Verbinder-Integrationstests** und erneut **fünf vorhandene Integrationstests** für Modellbearbeitung und Schnittebene erfolgreich. `flutter analyze` ohne Befund; native Bibliotheken für Simulator und Gerät, Simulator-Debug- und unsignierter Geräte-Release-Build erfolgreich. Die neuen Tests prüfen die Positionen real erzeugter Bohrungen auf schrägen Ebenen, gedrehte/versetzte Schwalbenschwanzkanten, geschlossene Netze, Slicing, Undo und atomare Ablehnung ungültiger Verbinder. Die Gestentests prüfen getrennte Stiftauswahl, U/V-Bewegung, Drehwinkel, Abbruch, veraltete Eingaben und unveränderte Modellpuffer. Die Werkzeugleiste ist im Hoch- und Querformat des 11-Zoll-iPads geprüft.
-
-Manuell in der normalen App auf dem 13-Zoll-M5-Simulator: U-Griff auf 4,466 mm verschoben, Stift anschließend frei auf U −4,338 / V −0,783 mm gezogen; zweiten Stift ergänzt und unabhängig verschoben, ersten per Marker wieder ausgewählt und seine unveränderte Position bestätigt. Der Schnitt erzeugte zwei Hälften und zwei Druckstifte; Undo stellte das Original wieder her. Schwalbenschwanz per Mittelgriff auf U 1,252 / V 1,434 mm verschoben, per Drehgriff auf 8,870° gedreht, Werte im Optionsdialog geprüft und zwei Hälften erzeugt. Nach Ablegen und Anordnen erfolgreich mit 60 Schichten geslict. Die normale App bleibt mit diesem Ergebnis geöffnet. Ein physisches iPad und ein echter Apple Pencil sind damit weiterhin nicht geprüft. Prüfprotokolle: `Build/validation/cut-connectors/`.
-
-```sh
-cd app
 flutter test --no-pub integration_test/cut_connector_test.dart -d <iPad-Simulator-ID>
 flutter test --no-pub integration_test/model_editing_test.dart integration_test/cut_plane_test.dart -d <iPad-Simulator-ID>
 ```
 
+These integrations use local geometry, slicing, files, temporary presets, simulated telemetry, and command generation. They do not authenticate to a real account or send commands to a physical printer. Integration tests run a separate test application; afterward rebuild/install the normal app with `flutter build ios --simulator --debug --no-pub --target lib/main.dart`.
 
-## Drehbare Druckvorschau
-
-Der Tab „Vorschau“ startet nach Slicing bzw. G-Code-Import in der räumlichen Ansicht. Ziehen mit einem Finger oder Apple Pencil dreht Druckbett und Werkzeugwege gemeinsam, zwei Finger zoomen. „Draufsicht“ schaltet ausdrücklich auf die flache Ansicht mit Verschieben um; „3D“ kehrt zur Drehansicht zurück. „Ansicht zurücksetzen“ stellt die anfängliche 3D-Perspektive und den Zoom wieder her. Schichtregler, Fahrwege und Farbmodus bleiben unabhängig von der Kamera bedienbar; die Ansicht verändert keine Modell- oder Slicingdaten.
-
-Die drei neuen Widgettests verwenden tatsächliche Flutter-Gesten für Touch und Stylus und prüfen sofortiges Drehen ohne Umschalten, Pinch-Zoom ohne Kameradrehung, unabhängige Schichtwahl und vollständiges Zurücksetzen. `flutter analyze` ohne Befund und alle **73 Unit-/Widgettests** erfolgreich.
-
-
-Manuell am 4. Dezember 2026 im 13-Zoll-M5-Simulator geprüft: Quader geslict (100 Schichten), Vorschau startet mit aktivem 3D-Modus. Direktes Ziehen dreht sichtbar Druckbett und Werkzeugwege; der Schichtregler bleibt bedienbar (Schicht 100 → 55). „Ansicht zurücksetzen“ stellt die ursprüngliche räumliche Perspektive wieder her und erhält Schicht 55. Die aktualisierte normale App bleibt in der Vorschau geöffnet. Simulator-Build erfolgreich. Protokolle: `Build/validation/preview-rotation/`.
-
-
-## Sichtbaren Schichtbereich auswählen
-
-Die Vorschau besitzt einen vertikalen Bereichsregler mit zwei Griffen: unten die erste, oben die letzte sichtbare Schicht. Beide Grenzen sind eingeschlossen. Beim Slicen, Öffnen von G-Code und Laden einer anderen Plattenvorschau wird der gesamte Bereich ausgewählt; unten Schicht 1 und oben die letzte Schicht zeigen das vollständige Modell. Die Anzeige nennt zusätzlich den Schicht- und Z-Bereich. Treffen sich die beiden Griffe, ist genau diese Schicht sichtbar; die Griffe lassen sich anschließend wieder auseinanderziehen. Bei einem Ergebnis mit nur einer Schicht bleibt diese sichtbar und der Regler ist deaktiviert.
-
-Der bisherige Schalter „Bis zur Schicht“ entfällt. Alle ausgewählten Schichten werden mit voller Farbe dargestellt; Schichten unterhalb und oberhalb der Auswahl werden ausgeblendet. Drehen und Zoomen sowie das Zurücksetzen der Kamera ändern den Bereich nicht. Die Auswahl ist reine Vorschau und verändert weder das Modell noch die Druckdatei.
-
-
-Verifiziert am 4. Dezember 2026: `flutter analyze` ohne Befund, alle **75 Unit-/Widgettests** und Simulator-Debug-Build erfolgreich. Die fünf gezielten Vorschautests wurden anschließend erneut erfolgreich ausgeführt. Die neuen Bereichstests prüfen die tatsächlich gezeichneten Pixel bei Touch- und Stylus-Gesten, beide inklusive Grenzen, Zusammenführen und Trennen der Griffe und den deaktivierten Einzelschichtfall. Manuell im 13-Zoll-M5-Simulator: einen Quader mit 100 Schichten geslict; unteren Griff auf 29 und oberen Griff auf 71 gezogen; nur der mittlere Modellabschnitt war sichtbar. Beide Griffe wieder auf 1 und 100 gestellt, vollständiges Modell sichtbar. Prüfprotokolle lokal unter `Build/validation/layer-range/`.
+Documentation screenshots use `app/integration_test/documentation_screenshots_test.dart` with `--dart-define=CAPTURE_NATIVE=true` and `scripts/capture_simulator.py`. They capture the actual simulator compositor, including the native Metal view, and use only a local demonstration model. No printer connection or account session is used.

@@ -115,7 +115,7 @@ void main() {
     c.updateCutPlane(p.id, p.revision, p.version, [128, 128, 1000], p.normal);
     expect(c.cutPlane!.intersects, isFalse);
     await c.applyCut();
-    expect(c.error, contains('außerhalb'));
+    expect(c.error, contains('outside'));
     expect(c.objects.length, 1);
   });
   for (final size in [const Size(1210, 834), const Size(834, 1210)]) {
@@ -130,30 +130,29 @@ void main() {
         });
         final c = StudioController()..demo();
         await tester.pumpWidget(PlateStudioApp(controller: c));
-        await tester.ensureVisible(find.byTooltip('Modellwerkzeuge'));
-        await tester.tap(find.byTooltip('Modellwerkzeuge'));
+        await tester.ensureVisible(find.byTooltip('Model tools'));
+        await tester.tap(find.byTooltip('Model tools'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Erweiterter Schnitt / Steckverbinder'));
+        await tester.tap(find.text('Advanced cut / connectors'));
         await tester.pumpAndSettle();
-        expect(find.text('Ebene verschieben'), findsOneWidget);
-        await tester.tap(find.text('Ebene neigen'));
+        expect(find.text('Move plane'), findsOneWidget);
+        await tester.tap(find.text('Tilt plane'));
         await tester.pumpAndSettle();
         expect(c.cutPlane!.tool, 'rotate');
-        await tester.tap(find.text('Schnittoptionen'));
+        await tester.tap(find.text('Cut options'));
         await tester.pumpAndSettle();
         final height = find.byWidgetPredicate(
           (w) =>
-              w is TextField &&
-              w.decoration?.labelText == 'Höhe der Ebene (mm)',
+              w is TextField && w.decoration?.labelText == 'Plane height (mm)',
         );
         // First visible inputs are the plane's X, Y, Z and two inclination angles.
         await tester.enterText(height, '11');
-        await tester.tap(find.text('Übernehmen'));
+        await tester.tap(find.text('Apply'));
         await tester.pumpAndSettle();
         expect(c.cutPlane!.origin[2], 11);
         expect(c.objects.length, 1);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Abbrechen'));
+        await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(c.cutPlane, isNull);
       },

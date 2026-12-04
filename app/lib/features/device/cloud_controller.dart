@@ -53,22 +53,22 @@ class CloudController extends ChangeNotifier {
   bool get signingReady => signingStatus['ready'] == true;
   Map get transfer => state['transfer'] as Map? ?? {};
   String get transferLabel => switch (transfer['stage']) {
-    'checking' => 'Drucker und Druckpaket prüfen …',
-    'project' => 'Cloud-Projekt anlegen …',
-    'printerCertificate' => 'Slicer-Zertifikat am Drucker bestätigen …',
-    'configUpload' => 'Projektinformationen hochladen …',
-    'processing' => 'Cloud verarbeitet das Projekt …',
-    'modelUpload' => 'Druckdatei hochladen …',
-    'dispatching' => 'Druckstart an die Cloud senden …',
-    'submitted' => 'Cloud-Auftrag angenommen',
-    'unknown' => 'Druckerstatus prüfen',
-    'cancelled' => 'Übertragung abgebrochen',
-    'failed' => 'Cloud-Übertragung fehlgeschlagen',
-    _ => 'Cloud-Übertragung vorbereiten …',
+    'checking' => 'Checking printer and print package …',
+    'project' => 'Creating cloud project …',
+    'printerCertificate' => 'Confirming slicer certificate on the printer …',
+    'configUpload' => 'Uploading project information …',
+    'processing' => 'Cloud is processing the project …',
+    'modelUpload' => 'Uploading print file …',
+    'dispatching' => 'Sending print start to the cloud …',
+    'submitted' => 'Cloud job accepted',
+    'unknown' => 'Check printer status',
+    'cancelled' => 'Transfer cancelled',
+    'failed' => 'Cloud transfer failed',
+    _ => 'Preparing cloud transfer …',
   };
   bool get loggedIn => _session != null;
   String get name =>
-      (_session?['profile'] as Map?)?['name'] as String? ?? 'Bambu-Konto';
+      (_session?['profile'] as Map?)?['name'] as String? ?? 'Bambu account';
   String get connection => state['connection'] as String? ?? 'disconnected';
   Map<String, Object?> get _credentials => {
     'region': region,
@@ -94,7 +94,7 @@ class CloudController extends ChangeNotifier {
     } on MissingPluginException {
       /* Unit tests and future platform adapters. */
     } catch (_) {
-      error = 'Die gespeicherte Anmeldung konnte nicht gelesen werden.';
+      error = 'The saved sign-in session could not be read.';
     }
     notifyListeners();
   }
@@ -111,7 +111,7 @@ class CloudController extends ChangeNotifier {
     } catch (_) {
       signingStatus = {
         'ready': false,
-        'reason': 'Cloud-Druckdaten konnten nicht gelesen werden.',
+        'reason': 'Cloud print data could not be read.',
       };
     }
     notifyListeners();
@@ -120,7 +120,7 @@ class CloudController extends ChangeNotifier {
   Future<Map<String, dynamic>> _readSigning() async {
     final saved = await mobile.invokeMethod<String>('signingRead');
     if (saved == null) {
-      throw StateError('Bitte zuerst die drei Slicer-PEM-Dateien importieren.');
+      throw StateError('Import the three slicer PEM files first.');
     }
     return jsonDecode(saved) as Map<String, dynamic>;
   }
@@ -139,7 +139,7 @@ class CloudController extends ChangeNotifier {
     final files = await openFiles(
       acceptedTypeGroups: const [
         XTypeGroup(
-          label: 'Slicer-PEM-Dateien',
+          label: 'Slicer PEM files',
           extensions: ['pem'],
           uniformTypeIdentifiers: ['public.data'],
         ),
@@ -159,19 +159,19 @@ class CloudController extends ChangeNotifier {
         files.map((f) => f.name).toSet().length != 3 ||
         files.any((f) => !names.containsKey(f.name))) {
       throw StateError(
-        'Wähle zusammen slicer_cert.pem, slicer_key.pem und slicer_crl.pem aus.',
+        'Select slicer_cert.pem, slicer_key.pem, and slicer_crl.pem together.',
       );
     }
     final pem = <String, String>{};
     for (final file in files) {
       if (await file.length() > 256 * 1024) {
-        throw StateError('Eine PEM-Datei darf höchstens 256 KB groß sein.');
+        throw StateError('Each PEM file must not exceed 256 KB.');
       }
       pem[names[file.name]!] = await file.readAsString();
     }
     final report = await call({'operation': 'validateSigning', 'signing': pem});
     if (report['ready'] != true) {
-      throw StateError('${report['reason'] ?? 'Ungültige Slicer-Dateien.'}');
+      throw StateError('${report['reason'] ?? 'Invalid slicer files.'}');
     }
     await mobile.invokeMethod<void>('signingWrite', jsonEncode(pem));
     signingStatus = report;
@@ -219,20 +219,20 @@ class CloudController extends ChangeNotifier {
     'SLICING',
   ].contains(telemetry(id)['gcode_state']);
   String? printBlockReason(Map<String, dynamic> device, String model) {
-    if (!loggedIn) return 'Bitte bei Bambu Lab anmelden.';
+    if (!loggedIn) return 'Sign in with Bambu Lab first.';
     if (!signingReady) {
-      return 'Slicer-Zertifikat und Signaturschlüssel fehlen oder sind ungültig.';
+      return 'Slicer certificate and signing key are missing or invalid.';
     }
     if (pendingPrint != null) {
-      return 'Bitte zuerst den Status des letzten Cloud-Auftrags prüfen.';
+      return 'Check the status of the last cloud job first.';
     }
-    if (device['online'] != true) return 'Der Cloud-Drucker ist offline.';
+    if (device['online'] != true) return 'The cloud printer is offline.';
     if (normalizedModel('${device['dev_product_name'] ?? ''}') !=
         normalizedModel(model)) {
-      return 'Das Druckprofil passt nicht zu diesem Cloud-Drucker.';
+      return 'The print profile does not match this cloud printer.';
     }
     if (deviceRunning('${device['dev_id']}')) {
-      return 'Der Drucker hat bereits einen laufenden Auftrag.';
+      return 'The printer already has an active job.';
     }
     return null;
   }
@@ -265,9 +265,7 @@ class CloudController extends ChangeNotifier {
       });
       if (!signingReady) throw StateError('${signingStatus['reason']}');
       if (amsMapping.any((s) => s < 0)) {
-        throw StateError(
-          'Bitte alle Projektfilamente einer AMS-Quelle zuordnen.',
-        );
+        throw StateError('Assign every project filament to an AMS source.');
       }
       if (_cancelPrint || !_foreground || _disposed) return;
       // Journal BEFORE dispatch. A crash/background suspension cannot silently
@@ -308,14 +306,12 @@ class CloudController extends ChangeNotifier {
       } catch (_) {
         // A lost FFI/isolate result is also ambiguous. Keep the durable journal.
         throw StateError(
-          'Cloud-Ergebnis nicht empfangen. Druckerstatus vor erneutem Senden prüfen.',
+          'No cloud result received. Check printer status before sending again.',
         );
       }
       if (result['outcome'] == 'failed' || result['outcome'] == 'cancelled') {
         await acknowledgePrint();
-        throw StateError(
-          '${result['reason'] ?? 'Cloud-Übertragung fehlgeschlagen.'}',
-        );
+        throw StateError('${result['reason'] ?? 'Cloud transfer failed.'}');
       }
       pendingPrint = {...pendingPrint!, ...result};
       await mobile.invokeMethod<void>(
@@ -323,8 +319,8 @@ class CloudController extends ChangeNotifier {
         jsonEncode(pendingPrint),
       );
       printMessage = result['outcome'] == 'submitted'
-          ? 'Cloud-Auftrag ${result['taskId']} angenommen. Druckerrückmeldung beachten.'
-          : 'Druckstart nicht eindeutig bestätigt. Prüfe den Drucker oder Bambu Handy vor einem erneuten Senden.';
+          ? 'Cloud job ${result['taskId']} accepted. Check the printer response.'
+          : 'Print start was not conclusively confirmed. Check the printer or Bambu Handy before sending again.';
       await poll();
     } finally {
       transferPoll?.cancel();
@@ -349,7 +345,7 @@ class CloudController extends ChangeNotifier {
   static Map<String, dynamic> parseLogin(String message) {
     final j = jsonDecode(message) as Map<String, dynamic>;
     if (!['user_login', 'user_ticket_login'].contains(j['command'])) {
-      throw const FormatException('Unbekannte Anmeldeantwort');
+      throw const FormatException('Unknown sign-in response');
     }
     final data = Map<String, dynamic>.from(j['data'] as Map);
     if (data['ticket'] is String && (data['ticket'] as String).isNotEmpty) {
@@ -361,7 +357,9 @@ class CloudController extends ChangeNotifier {
         access.isEmpty ||
         refresh is! String ||
         refresh.isEmpty) {
-      throw const FormatException('Anmeldung enthält keine gültige Sitzung');
+      throw const FormatException(
+        'Sign-in response does not contain a valid session',
+      );
     }
     return {
       'accessToken': access,
@@ -390,7 +388,7 @@ class CloudController extends ChangeNotifier {
       }
       request.response.headers.contentType = ContentType.html;
       request.response.write(
-        '<p>Anmeldung empfangen. Du kannst dieses Fenster schließen.</p>',
+        '<p>Sign-in received. You can close this window.</p>',
       );
       await request.response.close();
       await mobile.invokeMethod<void>(
@@ -469,7 +467,7 @@ class CloudController extends ChangeNotifier {
   }
 
   Future<void> _refreshSession() async {
-    if (_session == null) throw StateError('Bitte bei Bambu Lab anmelden.');
+    if (_session == null) throw StateError('Sign in with Bambu Lab first.');
     if ((_session!['expiresAt'] as num? ?? 0) <
         DateTime.now().millisecondsSinceEpoch + 300000) {
       var tokens = await call({'operation': 'refresh', ..._credentials});
@@ -494,7 +492,7 @@ class CloudController extends ChangeNotifier {
     try {
       state = await call({'operation': 'poll'});
     } catch (_) {
-      error = 'Cloud-Verbindung unterbrochen.';
+      error = 'Cloud connection interrupted.';
     } finally {
       _polling = false;
       notifyListeners();
@@ -508,11 +506,11 @@ class CloudController extends ChangeNotifier {
         final result = await call({'operation': 'logout', ..._credentials});
         if (result['revoked'] != true) {
           error =
-              'Lokal abgemeldet. Die Cloud konnte die Sitzung nicht bestätigen.';
+              'Signed out locally. The cloud could not confirm the session.';
         }
       }
     } catch (_) {
-      error = 'Lokal abgemeldet. Die Cloud war nicht erreichbar.';
+      error = 'Signed out locally. The cloud was unreachable.';
     } finally {
       _session = null;
       devices = [];

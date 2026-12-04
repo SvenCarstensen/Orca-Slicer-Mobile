@@ -110,7 +110,7 @@ void main() {
         3,
       );
       const palette = {0xffd04d, 0x56c8e8, 0xbd83ea};
-      for (final mode in ['3D', 'Draufsicht']) {
+      for (final mode in ['3D', 'Top view']) {
         final kind = mode == '3D'
             ? PointerDeviceKind.touch
             : PointerDeviceKind.stylus;
@@ -122,7 +122,7 @@ void main() {
         final bottom = Offset(slider.center.dx, slider.bottom - 24);
         final top = Offset(slider.center.dx, slider.top + 24);
         expect((await renderedColors(tester)).intersection(palette), palette);
-        expect(find.text('Schichten 1–3 / 3'), findsOneWidget);
+        expect(find.text('Layers 1–3 / 3'), findsOneWidget);
         await tester.dragFrom(bottom, slider.center - bottom, kind: kind);
         await tester.pumpAndSettle();
         expect(c.previewFirstLayer, 1);
@@ -131,7 +131,7 @@ void main() {
           0x56c8e8,
           0xbd83ea,
         });
-        expect(find.text('Schichten 2–3 / 3'), findsOneWidget);
+        expect(find.text('Layers 2–3 / 3'), findsOneWidget);
         await tester.dragFrom(top, slider.center - top, kind: kind);
         await tester.pumpAndSettle();
         expect(c.previewFirstLayer, 1);
@@ -174,7 +174,7 @@ void main() {
       tester.widget<RangeSlider>(find.byType(RangeSlider)).onChanged,
       isNull,
     );
-    expect(find.text('Schichten 1–1 / 1'), findsOneWidget);
+    expect(find.text('Layers 1–1 / 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
@@ -199,7 +199,7 @@ void main() {
       expect(c.toolpath, same(path));
       expect(c.revision, revision);
       expect(c.previewLayer, 3);
-      await tester.tap(find.byTooltip('Ansicht zurücksetzen'));
+      await tester.tap(find.byTooltip('Reset view'));
       await tester.pumpAndSettle();
       expect(drawing(tester).shouldRepaint(initial), isFalse);
       expect(tester.takeException(), isNull);
@@ -241,10 +241,10 @@ void main() {
       c.setPreviewLayer(3);
       await tester.pump();
       expect(drawing(tester).shouldRepaint(rotated), isFalse);
-      await tester.tap(find.text('Draufsicht'));
+      await tester.tap(find.text('Top view'));
       await tester.pumpAndSettle();
       expect(viewer(tester).panEnabled, isTrue);
-      await tester.tap(find.byTooltip('Ansicht zurücksetzen'));
+      await tester.tap(find.byTooltip('Reset view'));
       await tester.pumpAndSettle();
       expect(drawing(tester).shouldRepaint(initial), isFalse);
       expect(

@@ -16,8 +16,8 @@ extension _ModelEditing on _StudioScreenState {
               items: [
                 for (final e in {
                   'material': 'Filament',
-                  'support': 'Stützen',
-                  'seam': 'Naht',
+                  'support': 'Supports',
+                  'seam': 'Seam',
                   'fuzzy': 'Fuzzy Skin',
                 }.entries)
                   DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -33,13 +33,13 @@ extension _ModelEditing on _StudioScreenState {
                 c.paintTool == 'material' ? c.filamentNames.length : 2,
               ),
               items: [
-                const DropdownMenuItem(value: 0, child: Text('Radierer')),
+                const DropdownMenuItem(value: 0, child: Text('Eraser')),
                 if (c.paintTool == 'material')
                   for (var i = 1; i <= c.filamentNames.length; i++)
                     DropdownMenuItem(value: i, child: Text('Filament $i')),
                 if (c.paintTool != 'material') ...[
-                  const DropdownMenuItem(value: 1, child: Text('Erzwingen')),
-                  const DropdownMenuItem(value: 2, child: Text('Verhindern')),
+                  const DropdownMenuItem(value: 1, child: Text('Enforce')),
+                  const DropdownMenuItem(value: 2, child: Text('Block')),
                 ],
               ],
               onChanged: c.busy ? null : (v) => c.configurePaint(value: v),
@@ -55,14 +55,14 @@ extension _ModelEditing on _StudioScreenState {
             ),
             Text('${c.brushRadius.toStringAsFixed(1)} mm'),
             const SizedBox(width: 16),
-            const Text('Flächenpinsel · Zwei Finger: Ansicht'),
+            const Text('Facet brush · Two fingers: view'),
             const SizedBox(width: 12),
             TextButton(
               onPressed: c.selection == null || c.busy ? null : c.clearPaint,
-              child: const Text('Bemalung löschen'),
+              child: const Text('Clear painting'),
             ),
             IconButton(
-              tooltip: 'Bemalung beenden',
+              tooltip: 'Finish painting',
               onPressed: () => c.configurePaint(tool: 'none'),
               icon: const Icon(Icons.close),
             ),
@@ -93,7 +93,7 @@ extension _ModelEditing on _StudioScreenState {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
           title: Text(
-            editing ? 'Zusatzvolumen bearbeiten' : 'Zusatzvolumen hinzufügen',
+            editing ? 'Edit additional volume' : 'Add additional volume',
           ),
           content: SizedBox(
             width: 430,
@@ -114,9 +114,9 @@ extension _ModelEditing on _StudioScreenState {
                       initialValue: shape,
                       items: [
                         for (final e in {
-                          'cube': 'Quader',
-                          'sphere': 'Kugel',
-                          'cylinder': 'Zylinder',
+                          'cube': 'Cube',
+                          'sphere': 'Sphere',
+                          'cylinder': 'Cylinder',
                         }.entries)
                           DropdownMenuItem(value: e.key, child: Text(e.value)),
                       ],
@@ -128,7 +128,7 @@ extension _ModelEditing on _StudioScreenState {
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Breite / Durchmesser (mm)',
+                        labelText: 'Width / diameter (mm)',
                       ),
                     ),
                     TextField(
@@ -136,7 +136,9 @@ extension _ModelEditing on _StudioScreenState {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(labelText: 'Höhe (mm)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Height (mm)',
+                      ),
                     ),
                   ],
                   if (kind == 'modifier') ...[
@@ -144,20 +146,20 @@ extension _ModelEditing on _StudioScreenState {
                       controller: infill,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Fülldichte (%)',
+                        labelText: 'Infill density (%)',
                       ),
                     ),
                     TextField(
                       controller: walls,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Wandlinien',
+                        labelText: 'Wall loops',
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
                   const Text(
-                    'Position, Drehung und Größe lassen sich anschließend mit den Modellgriffen verändern. Weitere lokale Einstellungen stehen unter „Objekt“.',
+                    'Use the model handles to adjust position, rotation, and size afterward. More local settings are available under “Object”.',
                   ),
                   if (error != null)
                     Text(error!, style: const TextStyle(color: Colors.orange)),
@@ -168,7 +170,7 @@ extension _ModelEditing on _StudioScreenState {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -192,12 +194,12 @@ extension _ModelEditing on _StudioScreenState {
                             count == null ||
                             count < 0 ||
                             count > 100))) {
-                  set(() => error = 'Bitte gültige Werte eingeben.');
+                  set(() => error = 'Enter valid values.');
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Übernehmen'),
+              child: const Text('Apply'),
             ),
           ],
         ),
@@ -241,33 +243,30 @@ extension _ModelEditing on _StudioScreenState {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             const Text(
-              'Schnittebene',
+              'Cut plane',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             ChoiceChip(
-              label: const Text('Ebene verschieben'),
+              label: const Text('Move plane'),
               selected: plane.tool == 'move',
               onSelected: c.busy ? null : (_) => c.setCutTool('move'),
             ),
             ChoiceChip(
-              label: const Text('Ebene neigen'),
+              label: const Text('Tilt plane'),
               selected: plane.tool == 'rotate',
               onSelected: c.busy ? null : (_) => c.setCutTool('rotate'),
             ),
             DropdownButton<String>(
               value: plane.connectorType,
               items: const [
-                DropdownMenuItem(value: 'none', child: Text('Ohne Verbinder')),
-                DropdownMenuItem(value: 'dowel', child: Text('Steckstifte')),
-                DropdownMenuItem(
-                  value: 'dovetail',
-                  child: Text('Schwalbenschwanz'),
-                ),
+                DropdownMenuItem(value: 'none', child: Text('No connectors')),
+                DropdownMenuItem(value: 'dowel', child: Text('Dowels')),
+                DropdownMenuItem(value: 'dovetail', child: Text('Dovetail')),
               ],
               onChanged: c.busy ? null : (v) => c.setCutConnectorType(v!),
             ),
             ChoiceChip(
-              label: const Text('Verbinder positionieren'),
+              label: const Text('Position connectors'),
               selected: plane.tool == 'connector',
               onSelected: c.busy || plane.connectorType == 'none'
                   ? null
@@ -278,19 +277,19 @@ extension _ModelEditing on _StudioScreenState {
                 value: plane.activeConnector,
                 items: [
                   for (var i = 0; i < plane.connectorPositions.length; i++)
-                    DropdownMenuItem(value: i, child: Text('Stift ${i + 1}')),
+                    DropdownMenuItem(value: i, child: Text('Dowel ${i + 1}')),
                 ],
                 onChanged: c.busy ? null : (i) => c.selectCutConnector(i!),
               ),
               IconButton(
-                tooltip: 'Steckstift hinzufügen',
+                tooltip: 'Add dowel',
                 icon: const Icon(Icons.add_circle_outline),
                 onPressed: c.busy || plane.connectorPositions.length >= 16
                     ? null
                     : c.addCutConnector,
               ),
               IconButton(
-                tooltip: 'Ausgewählten Steckstift entfernen',
+                tooltip: 'Remove selected dowel',
                 icon: const Icon(Icons.remove_circle_outline),
                 onPressed: c.busy || plane.connectorPositions.length < 2
                     ? null
@@ -300,16 +299,16 @@ extension _ModelEditing on _StudioScreenState {
             TextButton.icon(
               onPressed: c.busy ? null : _advancedCutDialog,
               icon: const Icon(Icons.tune, size: 18),
-              label: const Text('Schnittoptionen'),
+              label: const Text('Cut options'),
             ),
             IconButton(
-              tooltip: 'Schnittebene zurücksetzen',
+              tooltip: 'Reset cut plane',
               onPressed: c.busy ? null : c.resetCutPlane,
               icon: const Icon(Icons.restart_alt),
             ),
             TextButton(
               onPressed: c.busy ? null : c.cancelCut,
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton.icon(
               onPressed:
@@ -317,15 +316,15 @@ extension _ModelEditing on _StudioScreenState {
                   ? null
                   : c.applyCut,
               icon: const Icon(Icons.content_cut, size: 18),
-              label: const Text('Schneiden'),
+              label: const Text('Cut'),
             ),
             Text(
               plane.connectorIssue ??
                   (!plane.intersects
-                      ? 'Schnittebene außerhalb des Modells'
+                      ? 'Cut plane outside the model'
                       : plane.tool == 'connector'
-                      ? 'Marker ziehen · U/V: Achsgriffe · ${plane.connectorType == 'dovetail' ? 'Orange: Richtung drehen' : 'Stift antippen zum Auswählen'}'
-                      : 'Griffe direkt ziehen · Blau: obere Hälfte · Orange: untere Hälfte · Z ${plane.origin[2].toStringAsFixed(2)} mm'),
+                      ? 'Drag markers · U/V: axis handles · ${plane.connectorType == 'dovetail' ? 'Orange: rotate direction' : 'Tap a dowel to select'}'
+                      : 'Drag handles · Blue: upper half · Orange: lower half · Z ${plane.origin[2].toStringAsFixed(2)} mm'),
               style: TextStyle(
                 fontSize: 12,
                 color: plane.intersects && plane.connectorIssue == null
@@ -379,14 +378,14 @@ extension _ModelEditing on _StudioScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Schnittoptionen'),
+          title: const Text('Cut options'),
           content: SizedBox(
             width: 470,
             height: 520,
             child: ListView(
               children: [
                 const Text(
-                  'Position und Neigung der Vorschau. Die Griffe bewegen nur die Ebene; geschnitten wird anschließend auf der Druckplatte.',
+                  'Preview position and tilt. The handles move only the plane; the cut is applied on the build plate afterward.',
                 ),
                 for (final i in [11, 12, 0, 1, 2])
                   TextField(
@@ -397,9 +396,9 @@ extension _ModelEditing on _StudioScreenState {
                     ),
                     decoration: InputDecoration(
                       labelText: {
-                        0: 'Höhe der Ebene (mm)',
-                        1: 'Neigung X (°)',
-                        2: 'Neigung Y (°)',
+                        0: 'Plane height (mm)',
+                        1: 'Tilt X (°)',
+                        2: 'Tilt Y (°)',
                         11: 'Position X (mm)',
                         12: 'Position Y (mm)',
                       }[i],
@@ -408,33 +407,33 @@ extension _ModelEditing on _StudioScreenState {
                 CheckboxListTile(
                   value: lower,
                   onChanged: (v) => set(() => lower = v!),
-                  title: const Text('Untere Hälfte behalten'),
+                  title: const Text('Keep lower half'),
                 ),
                 CheckboxListTile(
                   value: upper,
                   onChanged: (v) => set(() => upper = v!),
-                  title: const Text('Obere Hälfte behalten'),
+                  title: const Text('Keep upper half'),
                 ),
                 CheckboxListTile(
                   value: flat,
                   onChanged: (v) => set(() => flat = v!),
-                  title: const Text('Auf Schnittflächen ablegen'),
+                  title: const Text('Lay on cut faces'),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: connection,
-                  decoration: const InputDecoration(labelText: 'Verbindung'),
+                  decoration: const InputDecoration(labelText: 'Connector'),
                   items: const [
                     DropdownMenuItem(
                       value: 'none',
-                      child: Text('Ohne Verbinder'),
+                      child: Text('No connectors'),
                     ),
                     DropdownMenuItem(
                       value: 'dowel',
-                      child: Text('Steckstift mit Passlöchern'),
+                      child: Text('Dowel with sockets'),
                     ),
                     DropdownMenuItem(
                       value: 'dovetail',
-                      child: Text('Schwalbenschwanz'),
+                      child: Text('Dovetail'),
                     ),
                   ],
                   onChanged: (v) => set(() => connection = v!),
@@ -443,12 +442,12 @@ extension _ModelEditing on _StudioScreenState {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      'Durchgehende Schwalbenschwanzführung: Die Hälften werden seitlich ineinandergeschoben. Breite bezeichnet die schmale Seite, Höhe die gesamte Verzahnung.',
+                      'Through dovetail joint: slide the halves together from the side. Width refers to the narrow side; height covers the entire joint.',
                     ),
                   ),
                 if (connection == 'dowel')
                   Text(
-                    'Position von Stift ${draft.activeConnector + 1}; weitere Stifte bleiben erhalten.',
+                    'Position of dowel ${draft.activeConnector + 1}; other dowels are preserved.',
                   ),
                 if (connection != 'none')
                   for (final i in [
@@ -468,24 +467,24 @@ extension _ModelEditing on _StudioScreenState {
                       decoration: InputDecoration(
                         labelText: {
                           3: connection == 'dovetail'
-                              ? 'Schmale Breite (mm)'
-                              : 'Stiftdurchmesser (mm)',
+                              ? 'Narrow width (mm)'
+                              : 'Dowel diameter (mm)',
                           4: connection == 'dovetail'
-                              ? 'Verbindungshöhe (mm)'
-                              : 'Einstecktiefe je Hälfte (mm)',
+                              ? 'Connector height (mm)'
+                              : 'Insertion depth per half (mm)',
                           5: connection == 'dovetail'
-                              ? 'Breitenspiel (mm)'
-                              : 'Durchmesser-Spiel (mm)',
-                          6: 'Verbinder X auf der Ebene (mm)',
-                          7: 'Verbinder Y auf der Ebene (mm)',
-                          8: 'Flankenwinkel (30–80°)',
-                          9: 'Ausrichtung auf der Ebene (°)',
-                          10: 'Tiefenspiel (mm)',
+                              ? 'Width clearance (mm)'
+                              : 'Diameter clearance (mm)',
+                          6: 'Connector X on plane (mm)',
+                          7: 'Connector Y on plane (mm)',
+                          8: 'Flank angle (30–80°)',
+                          9: 'Orientation on plane (°)',
+                          10: 'Depth clearance (mm)',
                         }[i],
                       ),
                     ),
                 const Text(
-                  'Nach dem Schnitt die Teile anordnen. Bemalung und Höhenkurven werden für die neue Geometrie zurückgesetzt; Rückgängig erhält das Original.',
+                  'Arrange the parts after cutting. Painting and layer height profiles are reset for the new geometry; Undo restores the original.',
                 ),
                 if (error != null)
                   Text(error!, style: const TextStyle(color: Colors.orange)),
@@ -495,7 +494,7 @@ extension _ModelEditing on _StudioScreenState {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -507,13 +506,13 @@ extension _ModelEditing on _StudioScreenState {
                     (connection != 'none' && (!lower || !upper))) {
                   set(
                     () => error =
-                        'Gültige Werte eingeben; Steckverbinder benötigen beide Hälften.',
+                        'Enter valid values; connectors require both halves.',
                   );
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Übernehmen'),
+              child: const Text('Apply'),
             ),
           ],
         ),

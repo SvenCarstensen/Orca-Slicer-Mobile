@@ -24,7 +24,7 @@ bool cancelled(const std::string& id) {
 void prepareDevice(const json& r) {
     const auto id=r.at("deviceId").get<std::string>(), jobId=r.at("jobId").get<std::string>();
     if(!cloud || !cloud->is_connected() || cloudUid!=r.at("uid").get<std::string>())
-        throw std::runtime_error("Bitte die Cloud-Druckerliste neu laden und die Verbindung abwarten.");
+        throw std::runtime_error("Reload the cloud printer list and wait for the connection.");
     const auto seq=obn::next_mqtt_seq_id();
     {std::lock_guard<std::mutex> l(cloudStateLock);securityReplies.erase(id);}
     // OBN Agent::request_app_cert_install. Only public certificate + CRL go to
@@ -32,10 +32,10 @@ void prepareDevice(const json& r) {
     json payload={{"security",{{"sequence_id",seq},{"command","app_cert_install"},
         {"app_cert",r.at("signing").at("certificate")},{"crl",r.at("signing").at("crl")},
         {"c_type","studio"},{"c_capability",1}}}};
-    if(cloud->publish(id,payload.dump(),0))throw std::runtime_error("Drucker-Zertifikat konnte nicht über die Cloud eingerichtet werden.");
+    if(cloud->publish(id,payload.dump(),0))throw std::runtime_error("Could not set up the printer certificate through the cloud.");
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);
     while(std::chrono::steady_clock::now()<deadline) {
-        if(cancelled(jobId))throw std::runtime_error("Cloud-Übertragung abgebrochen.");
+        if(cancelled(jobId))throw std::runtime_error("Cloud transfer cancelled.");
         {
             std::lock_guard<std::mutex> l(cloudStateLock);
             if(securityReplies.contains(id)) {
@@ -43,18 +43,18 @@ void prepareDevice(const json& r) {
                 auto sequence=reply.value("sequence_id",json());
                 if(sequence==seq || (sequence.is_number_integer() && sequence.dump()==seq)) {
                     if(reply.value("result","")=="SUCCESS")return;
-                    throw std::runtime_error("Der Drucker hat das Slicer-Zertifikat abgelehnt. Bitte Zertifikate und Firmware prüfen.");
+                    throw std::runtime_error("The printer rejected the slicer certificate. Check certificates and firmware.");
                 }
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    throw std::runtime_error("Keine Bestätigung des Slicer-Zertifikats vom Drucker. Es wurde kein Druck gestartet.");
+    throw std::runtime_error("The printer did not confirm the slicer certificate. No print was started.");
 }
 json state={{"connection","disconnected"},{"devices",json::object()}};
 std::string region(const json& r) {return r.value("region","GLOBAL")=="CN" ? "CN" : "GLOBAL";}
 json auth(const obn::cloud::AuthResult& a) {
-    if(!a.ok) throw std::runtime_error("Cloud-Anmeldung fehlgeschlagen (HTTP "+std::to_string(a.http_status)+"). Bitte erneut anmelden.");
+    if(!a.ok) throw std::runtime_error("Cloud sign-in failed (HTTP "+std::to_string(a.http_status)+"). Sign in again.");
     return {{"accessToken",a.access_token},{"refreshToken",a.refresh_token},{"expiresIn",a.expires_in},{"refreshExpiresIn",a.refresh_expires_in}};
 }
 json execute(const json& r) {
@@ -85,24 +85,24 @@ json execute(const json& r) {
     if(op=="refresh") return auth(obn::cloud::refresh_token(region(r),r.at("accessToken"),r.at("refreshToken")));
     if(op=="profile") {
         auto p=obn::cloud::get_profile(region(r),r.at("accessToken"));
-        if(!p.ok || p.user_id.empty())throw std::runtime_error("Cloud-Profil konnte nicht geladen werden (HTTP "+std::to_string(p.http_status)+").");
+        if(!p.ok || p.user_id.empty())throw std::runtime_error("Could not load cloud profile (HTTP "+std::to_string(p.http_status)+").");
         return {{"uid",p.user_id},{"name",p.nick_name.empty()?p.user_name:p.nick_name},{"account",p.account}};
     }
     if(op=="history") {
         const int offset=r.value("offset",0),limit=r.value("limit",20);
         const auto device=r.value("deviceId",std::string{});
-        if(offset<0 || offset>100000 || limit<1 || limit>50 || device.size()>128)throw std::runtime_error("Ungültige Verlaufsabfrage.");
+        if(offset<0 || offset>100000 || limit<1 || limit>50 || device.size()>128)throw std::runtime_error("Invalid history query.");
         auto url=obn::cloud::api_host(region(r))+"/v1/user-service/my/tasks?limit="+std::to_string(limit)+"&offset="+std::to_string(offset)+"&status=0";
         if(!device.empty())url+="&deviceId="+obn::http::url_encode(device);
         const auto response=obn::http::get_json(url,obn::cloud::bbl_headers(r.at("accessToken"),r.value("uid","")));
-        if(!response.error.empty() || response.status_code!=200)throw std::runtime_error("Cloud-Druckverlauf konnte nicht geladen werden (HTTP "+std::to_string(response.status_code)+").");
+        if(!response.error.empty() || response.status_code!=200)throw std::runtime_error("Could not load cloud print history (HTTP "+std::to_string(response.status_code)+").");
         const auto data=json::parse(response.body);
-        if(!data.value("hits",json::array()).is_array())throw std::runtime_error("Ungültiger Cloud-Druckverlauf.");
+        if(!data.value("hits",json::array()).is_array())throw std::runtime_error("Invalid cloud print history.");
         return {{"hits",data.value("hits",json::array())},{"total",data.value("total",0)}};
     }
     if(op=="devices") {
         auto response=obn::http::get_json(obn::cloud::api_host(region(r))+"/v1/iot-service/api/user/bind",obn::cloud::bbl_headers(r.at("accessToken"),r.value("uid","")));
-        if(!response.error.empty() || response.status_code!=200)throw std::runtime_error("Cloud-Druckerliste konnte nicht geladen werden (HTTP "+std::to_string(response.status_code)+").");
+        if(!response.error.empty() || response.status_code!=200)throw std::runtime_error("Could not load cloud printer list (HTTP "+std::to_string(response.status_code)+").");
         auto data=json::parse(response.body);return {{"devices",data.value("devices",json::array())}};
     }
     if(op=="disconnect" || op=="logout") {
@@ -122,7 +122,7 @@ json execute(const json& r) {
             std::lock_guard<std::mutex> l(cloudStateLock);state["devices"][id].merge_patch(data);
             if(data.contains("security") && data["security"].value("command","")=="app_cert_install")securityReplies[id]=data["security"];
         });
-        if(rc)throw std::runtime_error("Cloud-MQTT konnte nicht gestartet werden.");
+        if(rc)throw std::runtime_error("Could not start cloud MQTT.");
         cloud->add_subscribe(r.at("devices").get<std::vector<std::string>>());
         return json::object();
     }

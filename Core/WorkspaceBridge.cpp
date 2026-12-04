@@ -31,23 +31,23 @@ using json = nlohmann::json;
 std::mutex bs_engine_mutex;
 
 void bs_apply_layer_ranges(ModelObject& object,const json& ranges) {
-    if(!ranges.is_array()||ranges.size()>100)throw std::runtime_error("Ungültige Schichthöhenbereiche.");
+    if(!ranges.is_array()||ranges.size()>100)throw std::runtime_error("Invalid layer height ranges.");
     double last=0;
     for(const auto& row:ranges) {
-        if(!row.is_array()||row.size()!=3)throw std::runtime_error("Ungültiger Schichthöhenbereich.");
+        if(!row.is_array()||row.size()!=3)throw std::runtime_error("Invalid layer height range.");
         double lo=row[0],hi=row[1],height=row[2];
-        if(!std::isfinite(lo)||!std::isfinite(hi)||!std::isfinite(height)||lo<last||hi<=lo||height<.01||height>1)throw std::runtime_error("Schichthöhenbereiche müssen aufsteigend, überlappungsfrei und positiv sein.");
+        if(!std::isfinite(lo)||!std::isfinite(hi)||!std::isfinite(height)||lo<last||hi<=lo||height<.01||height>1)throw std::runtime_error("Layer height ranges must be ascending, non-overlapping, and positive.");
         object.layer_config_ranges[{lo,hi}].set_key_value("layer_height",new ConfigOptionFloat(height));last=hi;
     }
 }
 
 void bs_apply_layer_profile(ModelObject& object,const json& input) {
     auto profile=input.get<std::vector<double>>();
-    if(profile.size()%2 || profile.size()>200000)throw std::runtime_error("Ungültiges Schichthöhenprofil.");
+    if(profile.size()%2 || profile.size()>200000)throw std::runtime_error("Invalid layer height profile.");
     double previous=-1;
     for(size_t i=0;i<profile.size();i+=2) {
         if(!std::isfinite(profile[i]) || !std::isfinite(profile[i+1]) || profile[i]<0 || profile[i]<previous || profile[i+1]<.01 || profile[i+1]>1)
-            throw std::runtime_error("Ungültiges Schichthöhenprofil.");
+            throw std::runtime_error("Invalid layer height profile.");
         previous=profile[i];
     }
     object.layer_height_profile.set(std::move(profile));
@@ -121,7 +121,7 @@ static json capture_preset(const json& r) {
         if(it.key()!="post_process")config.set_deserialize_strict(it.key(),it.value().get<std::string>());
     bool filament=r.value("filament",false);int slot=r.value("slot",0);
     auto count=config.option<ConfigOptionFloats>("filament_diameter")->values.size();
-    if(slot<0 || size_t(slot)>=count)throw std::runtime_error("Ungültiger Filamentslot.");
+    if(slot<0 || size_t(slot)>=count)throw std::runtime_error("Invalid filament slot.");
     json values=json::object();
     for(const auto& key:r.value("all",false)?config.keys():(filament?Preset::filament_options():Preset::print_options())) {
         auto* option=config.option(key);if(!option || key=="post_process")continue;
@@ -137,7 +137,7 @@ static json capture_preset(const json& r) {
 
 static json adaptive_layers(const json& r) {
     auto model=Model::read_from_file(r.at("path").get<std::string>());
-    if(model.objects.size()!=1)throw std::runtime_error("Ein einzelnes Modell wird benötigt.");
+    if(model.objects.size()!=1)throw std::runtime_error("A single model is required.");
     auto& object=*model.objects.front();
     auto config=load_config(r.at("profile"));
     for(auto it=r.at("settings").begin();it!=r.at("settings").end();++it)
@@ -147,14 +147,14 @@ static json adaptive_layers(const json& r) {
     object.config.set_key_value("extruder",new ConfigOptionInt(r.value("filament",1)));
     const auto box=object.raw_mesh_bounding_box();
     const double height=box.size().z();
-    if(height<=0 || height>2000 || object.mesh().its.indices.size()>600000)throw std::runtime_error("Ungültiges Modell für adaptive Schichten.");
+    if(height<=0 || height>2000 || object.mesh().its.indices.size()>600000)throw std::runtime_error("Invalid model for adaptive layers.");
     object.translate(Vec3d(0,0,-box.min.z()));
     auto params=PrintObject::slicing_parameters(config,object,float(height));
     float quality=r.value("quality",.5f);
-    if(!std::isfinite(quality)||quality<0||quality>1)throw std::runtime_error("Qualität muss zwischen 0 und 1 liegen.");
+    if(!std::isfinite(quality)||quality<0||quality>1)throw std::runtime_error("Quality must be between 0 and 1.");
     auto profile=layer_height_profile_adaptive(params,object,quality);
     const int radius=r.value("smooth",0);
-    if(radius<0||radius>10)throw std::runtime_error("Ungültige Glättung.");
+    if(radius<0||radius>10)throw std::runtime_error("Invalid smoothing.");
     if(radius)profile=smooth_height_profile(profile,params,HeightProfileSmoothingParams(radius,true));
     return {{"profile",profile},{"min",params.min_layer_height},{"max",params.max_layer_height}};
 }
@@ -216,7 +216,7 @@ static json import_model(const json& request) {
     auto& plates=resources.plates;
     Model model;
     if(extension==".svg") {std::string message;if(!load_svg(source.c_str(),&model,message))throw std::runtime_error("SVG: "+message);model.add_default_instances();}
-    else if(extension==".step"||extension==".stp") {bool cancelled=false;Step reader(source);if(reader.load()!=Step::Step_Status::LOAD_SUCCESS || reader.mesh(&model,cancelled,false,.03,.5)!=Step::Step_Status::MESH_SUCCESS)throw std::runtime_error("STEP konnte nicht gelesen werden.");model.add_default_instances();}
+    else if(extension==".step"||extension==".stp") {bool cancelled=false;Step reader(source);if(reader.load()!=Step::Step_Status::LOAD_SUCCESS || reader.mesh(&model,cancelled,false,.03,.5)!=Step::Step_Status::MESH_SUCCESS)throw std::runtime_error("Could not read STEP file.");model.add_default_instances();}
     else if(extension==".3mf") {En3mfType type=En3mfType::From_Other;Semver version;model=Model::read_from_archive(source,&config,&substitutions,type,LoadStrategy::AddDefaultInstances|LoadStrategy::LoadModel|LoadStrategy::LoadConfig,&plates,&resources.presets,&version);}
     else model=Model::read_from_file(source, &config, &substitutions, LoadStrategy::AddDefaultInstances | LoadStrategy::LoadModel | LoadStrategy::LoadConfig, &plates);
     json objects=json::array(); size_t total=0;
@@ -239,7 +239,7 @@ static json import_model(const json& request) {
             {"settings",config_values(object->config.get())},{"volumes",object->volumes.size()}});
     }
     return {{"objects",objects},{"settings",config_values(config)},
-      {"notice","Desktop-3MF als Geometrie und Einstellungen importiert. Bemalungen, Modifikatoren und eingebettete Projektdateien werden noch nicht übernommen; die Originaldatei bleibt unverändert."}};
+      {"notice","Desktop 3MF imported as geometry and settings. Painting, modifiers, and embedded project files are not yet imported; the original file is unchanged."}};
 }
 static json write_project(const json& request) {
     Model model;
@@ -318,15 +318,15 @@ static json orient_object(const json& r) {
     if(item.mesh.its.indices.size() < 4 || item.mesh.its.indices.size() > 600000 ||
        item.mesh.empty() || !box.min.allFinite() || !box.max.allFinite() ||
        box.size().minCoeff() < 0.000001 || std::abs(item.mesh.volume()) < 0.000001)
-        throw std::runtime_error("Automatisches Ausrichten benötigt ein räumliches Modell mit Volumen.");
+        throw std::runtime_error("Automatic orientation requires a solid 3D model.");
     for(const auto& v : item.mesh.its.vertices)
-        if(!v.allFinite()) throw std::runtime_error("Ungültige Modellkoordinaten.");
+        if(!v.allFinite()) throw std::runtime_error("Invalid model coordinates.");
     auto config = load_config(r.value("profile", ""));
     if(r.contains("settings")) for(auto it=r["settings"].begin();it!=r["settings"].end();++it)
         config.set_deserialize_strict(it.key(),it.value().get<std::string>());
     item.overhang_angle = r.value("overhangAngle", double(config.opt_int("support_threshold_angle")));
     if(!std::isfinite(item.overhang_angle) || item.overhang_angle < 0 || item.overhang_angle > 90)
-        throw std::runtime_error("Ungültiger Überhangwinkel.");
+        throw std::runtime_error("Invalid overhang angle.");
     const auto fan = config.option<ConfigOptionEnum<FanDirection>>("fan_direction");
     if(fan && fan->value != FanDirection::fdUndefine && config.opt_bool("auxiliary_fan")) {
         item.has_cooling_fan = true;
@@ -356,11 +356,11 @@ static json orient_object(const json& r) {
     arena.execute([&] { orientation::orient(items, {}, params); });
     const auto angles = r.at("rotation").get<std::vector<double>>();
     if(angles.size()!=3 || !std::all_of(angles.begin(),angles.end(),[](double a) { return std::isfinite(a); }))
-        throw std::runtime_error("Ungültige Objektdrehung.");
+        throw std::runtime_error("Invalid object rotation.");
     const Matrix3d previous = Geometry::rotation_transform(Vec3d(angles[0],angles[1],angles[2]) * (PI/180.)).linear();
     const Matrix3d combined = items[0].rotation_matrix_vertical * items[0].rotation_matrix * previous;
     if(!combined.allFinite() || std::abs(combined.determinant()-1.) > 0.0001)
-        throw std::runtime_error("Keine gültige Ausrichtung gefunden.");
+        throw std::runtime_error("No valid orientation found.");
     const Vec3d rotation = Geometry::extract_euler_angles(combined) * (180./PI);
     return {{"rotation", {rotation.x(),rotation.y(),rotation.z()}}};
 }
@@ -371,16 +371,16 @@ static json geometry(const json& r) {
     std::vector<TriangleMesh> meshes;
     if(action=="cube" || action=="sphere" || action=="cylinder" || action=="text") {
         double size=r.value("size",20.),height=r.value("height",20.);
-        if(!std::isfinite(size)||!std::isfinite(height)||size<.1||size>1000||height<.1||height>1000)throw std::runtime_error("Ungültige Abmessungen");
+        if(!std::isfinite(size)||!std::isfinite(height)||size<.1||size>1000||height<.1||height>1000)throw std::runtime_error("Invalid dimensions");
         if(action=="cube")meshes.push_back(TriangleMesh(its_make_cube(size,size,height)));
         if(action=="sphere")meshes.push_back(TriangleMesh(its_make_sphere(size/2,2*PI/90)));
         if(action=="cylinder")meshes.push_back(TriangleMesh(its_make_cylinder(size/2,height,2*PI/90)));
         if(action=="text") {
             auto text=r.at("text").get<std::string>();
-            if(text.empty()||text.size()>500)throw std::runtime_error("Text muss 1 bis 500 Bytes lang sein.");
+            if(text.empty()||text.size()>500)throw std::runtime_error("Text must be 1 to 500 bytes long.");
             auto svg=dir+"/text.svg";{std::ofstream f(svg);f<<bs_text_svg(text,size);}
-            Model model;std::string message;if(!load_svg(svg.c_str(),&model,message))throw std::runtime_error("Textkontur: "+message);model.add_default_instances();TriangleMesh mesh=model.mesh();
-            auto box=mesh.bounding_box();if(mesh.empty()||box.size().z()<=0)throw std::runtime_error("Schrift enthält keine extrudierbare Kontur.");
+            Model model;std::string message;if(!load_svg(svg.c_str(),&model,message))throw std::runtime_error("Text outline: "+message);model.add_default_instances();TriangleMesh mesh=model.mesh();
+            auto box=mesh.bounding_box();if(mesh.empty()||box.size().z()<=0)throw std::runtime_error("The font contains no extrudable outline.");
             mesh.scale(Vec3f(1,1,height/box.size().z()));meshes.push_back(std::move(mesh));
         }
     } else {
@@ -388,7 +388,7 @@ static json geometry(const json& r) {
         TriangleMesh mesh=model.mesh();
         if(action=="simplify") {
             const auto target=r.at("triangles").get<int>();
-            if(target<4 || target>=int(mesh.its.indices.size()))throw std::runtime_error("Die Zielanzahl muss zwischen 4 und der bisherigen Dreiecksanzahl liegen.");
+            if(target<4 || target>=int(mesh.its.indices.size()))throw std::runtime_error("The target must be between 4 and the current triangle count.");
             its_quadric_edge_collapse(mesh.its,uint32_t(target));
             meshes.push_back(std::move(mesh));
         }
@@ -398,30 +398,30 @@ static json geometry(const json& r) {
             Vec3d origin(0,0,r.value("z",original.center().z())),normal(0,0,1);
             if(r.contains("normal")) {
                 const auto n=r.at("normal").get<std::vector<double>>(),o=r.at("origin").get<std::vector<double>>();
-                if(n.size()!=3||o.size()!=3)throw std::runtime_error("Ungültige Schnittebene.");
+                if(n.size()!=3||o.size()!=3)throw std::runtime_error("Invalid cut plane.");
                 normal=Vec3d(n[0],n[1],n[2]);origin=Vec3d(o[0],o[1],o[2]);
             }
-            if(!origin.allFinite()||!normal.allFinite()||normal.norm()<.00001)throw std::runtime_error("Ungültige Schnittebene.");
+            if(!origin.allFinite()||!normal.allFinite()||normal.norm()<.00001)throw std::runtime_error("Invalid cut plane.");
             normal.normalize();
             Transform3d plane=Transform3d::Identity();
             plane.linear()=Eigen::Quaterniond::FromTwoVectors(normal,Vec3d::UnitZ()).toRotationMatrix();
             if(r.contains("planeXAxis")) {
                 const auto a=r.at("planeXAxis").get<std::vector<double>>();
-                if(a.size()!=3)throw std::runtime_error("Ungültige Verbinderachsen.");
+                if(a.size()!=3)throw std::runtime_error("Invalid connector axes.");
                 Vec3d u(a[0],a[1],a[2]);
                 if(!u.allFinite()||u.norm()<.00001||std::abs(u.normalized().dot(normal))>.00001)
-                    throw std::runtime_error("Verbinderachse muss auf der Schnittebene liegen.");
+                    throw std::runtime_error("The connector axis must lie on the cut plane.");
                 u.normalize();plane.linear().row(0)=u.transpose();
                 plane.linear().row(1)=normal.cross(u).transpose();plane.linear().row(2)=normal.transpose();
             }
             plane.translation()=-plane.linear()*origin;
             mesh.transform(plane);
             auto box=mesh.bounding_box();
-            if(box.min.z()>=-.00001||box.max.z()<=.00001)throw std::runtime_error("Schnittebene muss innerhalb des Objekts liegen.");
+            if(box.min.z()>=-.00001||box.max.z()<=.00001)throw std::runtime_error("The cut plane must be inside the object.");
             const bool keepLower=r.value("keepLower",true),keepUpper=r.value("keepUpper",true),layFlat=r.value("layFlat",false);
-            if(!keepLower&&!keepUpper)throw std::runtime_error("Mindestens eine Schnitthälfte behalten.");
+            if(!keepLower&&!keepUpper)throw std::runtime_error("Keep at least one cut half.");
             const std::string connector=r.value("connectorType",r.value("connectorDiameter",0.)!=0?std::string("dowel"):std::string("none"));
-            if(connector!="none" && connector!="dowel" && connector!="dovetail")throw std::runtime_error("Unbekannter Verbindertyp.");
+            if(connector!="none" && connector!="dowel" && connector!="dovetail")throw std::runtime_error("Unknown connector type.");
             std::vector<TriangleMesh> halves;
             if(connector=="dovetail") {
                 const double width=r.value("dovetailWidth",8.),height=r.value("dovetailDepth",4.),angle=r.value("dovetailAngle",60.);
@@ -429,19 +429,19 @@ static json geometry(const json& r) {
                 const double x=r.value("dovetailX",0.),y=r.value("dovetailY",0.);
                 if(!std::isfinite(width)||!std::isfinite(height)||!std::isfinite(angle)||!std::isfinite(direction)||!std::isfinite(widthGap)||!std::isfinite(depthGap)||!std::isfinite(x)||!std::isfinite(y) ||
                    width<2||width>100||height<1||height>30||angle<30||angle>80||std::abs(direction)>360||widthGap<0||widthGap>1||depthGap<0||depthGap>1||widthGap>=width*.25||depthGap>=height*.25||!keepLower||!keepUpper)
-                    throw std::runtime_error("Ungültiger Schwalbenschwanz: Breite 2–100 mm, Höhe 1–30 mm, Winkel 30–80°, Spiel bis 1 mm und unter einem Viertel der Abmessung; beide Hälften behalten.");
-                if(mesh.its.indices.size()>300000)throw std::runtime_error("Schwalbenschwanzschnitt ist auf 300.000 Dreiecke begrenzt.");
+                    throw std::runtime_error("Invalid dovetail: width 2–100 mm, height 1–30 mm, angle 30–80°, clearance up to 1 mm and below one quarter of the dimension; keep both halves.");
+                if(mesh.its.indices.size()>300000)throw std::runtime_error("Dovetail cuts are limited to 300,000 triangles.");
                 Transform3d axis=Transform3d::Identity();axis.linear()=Eigen::AngleAxisd(direction*PI/180,Vec3d::UnitZ()).toRotationMatrix();axis.translation()=Vec3d(x,y,0);
                 auto local=mesh;local.transform(axis.inverse());const auto bounds=local.bounding_box();
                 const double halfWide=width*.5+height/std::tan(angle*PI/180);
                 if(bounds.min.z()>=-height*.5 || bounds.max.z()<=height*.5 || bounds.min.x()>=-halfWide || bounds.max.x()<=halfWide)
-                    throw std::runtime_error("Schwalbenschwanz passt nicht vollständig in den Schnittbereich. Breite/Höhe reduzieren oder Position ändern.");
+                    throw std::runtime_error("The dovetail does not fit entirely within the cut area. Reduce the width/height or change its position.");
                 Model source;auto* object=source.add_object("Dovetail","model.stl",local);object->add_instance();
                 Cut cut(object,0,Transform3d::Identity(),ModelObjectCutAttribute::KeepUpper|ModelObjectCutAttribute::KeepLower);
                 Groove groove;groove.width=width;groove.depth=height;groove.flaps_angle=angle*PI/180;groove.angle=0;
                 groove.width_tolerance=widthGap;groove.depth_tolerance=depthGap;
                 const auto& result=cut.perform_with_groove(groove,Transform3d::Identity());
-                if(result.size()!=2)throw std::runtime_error("Schwalbenschwanz ergibt keine zwei verbundenen Schnitthälften.");
+                if(result.size()!=2)throw std::runtime_error("The dovetail does not produce two connected cut halves.");
                 // The native cut returns upper, lower. Keep the existing common placement order.
                 halves.push_back(result[1]->mesh());halves.push_back(result[0]->mesh());
                 // Upstream retains adjacent closed shells from its seven plane cuts.
@@ -456,7 +456,7 @@ static json geometry(const json& r) {
                     half.transform(axis);
                 }
                 if(halves[0].empty()||halves[1].empty()||halves[0].bounding_box().max.z()<height*.5-.01||halves[1].bounding_box().min.z()>-height*.5+depthGap+.01)
-                    throw std::runtime_error("Schwalbenschwanz trifft keine tragende Geometrie in beiden Hälften.");
+                    throw std::runtime_error("The dovetail does not intersect supporting geometry in both halves.");
             } else {
                 indexed_triangle_set upper,lower;cut_mesh(mesh.its,0,&upper,&lower,true);
                 halves.emplace_back(std::move(lower));halves.emplace_back(std::move(upper));
@@ -465,25 +465,25 @@ static json geometry(const json& r) {
             std::vector<TriangleMesh> pins;
             if(connector=="dowel") {
                 if(!std::isfinite(diameter)||!std::isfinite(depth)||!std::isfinite(clearance)||diameter<1||diameter>30||depth<1||depth>30||clearance<0||clearance>1||!keepLower||!keepUpper)
-                    throw std::runtime_error("Ungültiger Steckverbinder. Beide Hälften müssen erhalten bleiben.");
-                if(mesh.its.indices.size()>300000)throw std::runtime_error("Steckverbinder sind auf 300.000 Dreiecke begrenzt.");
+                    throw std::runtime_error("Invalid connector. Both halves must be kept.");
+                if(mesh.its.indices.size()>300000)throw std::runtime_error("Connectors are limited to 300,000 triangles.");
                 auto positions=r.value("connectorPositions",json::array({{0,0}}));
-                if(!positions.is_array()||positions.empty()||positions.size()>16)throw std::runtime_error("1 bis 16 Verbinderpositionen verwenden.");
+                if(!positions.is_array()||positions.empty()||positions.size()>16)throw std::runtime_error("Use 1 to 16 connector positions.");
                 for(size_t i=0;i<positions.size();++i)for(size_t j=0;j<i;++j) {
                     const auto a=positions[i].get<std::vector<double>>(),b=positions[j].get<std::vector<double>>();
-                    if(a.size()!=2||b.size()!=2)throw std::runtime_error("Ungültige Verbinderposition.");
+                    if(a.size()!=2||b.size()!=2)throw std::runtime_error("Invalid connector position.");
                     if(std::hypot(a[0]-b[0],a[1]-b[1])<=diameter+clearance+.0001)
-                        throw std::runtime_error("Steckstifte dürfen sich nicht berühren oder überschneiden.");
+                        throw std::runtime_error("Dowels must not touch or overlap.");
                 }
                 for(const auto& row:positions) {
-                    if(!row.is_array()||row.size()!=2)throw std::runtime_error("Ungültige Verbinderposition.");
-                    const double x=row[0],y=row[1];if(!std::isfinite(x)||!std::isfinite(y))throw std::runtime_error("Ungültige Verbinderposition.");
+                    if(!row.is_array()||row.size()!=2)throw std::runtime_error("Invalid connector position.");
+                    const double x=row[0],y=row[1];if(!std::isfinite(x)||!std::isfinite(y))throw std::runtime_error("Invalid connector position.");
                     TriangleMesh socket(its_make_cylinder((diameter+clearance)/2,depth*2,2*PI/48));socket.translate(Vec3f(x,y,-depth));
                     for(auto& half:halves) {
                         const double before=std::abs(half.volume());std::vector<TriangleMesh> pieces;
                         MeshBoolean::make_boolean(half,socket,pieces,"A_NOT_B");TriangleMesh joined;
                         for(auto& piece:pieces)joined.merge(piece);
-                        if(joined.empty()||before-std::abs(joined.volume())<PI*std::pow((diameter+clearance)/2,2)*depth*.98)throw std::runtime_error("Verbinder liegt nicht ausreichend in beiden Schnitthälften.");
+                        if(joined.empty()||before-std::abs(joined.volume())<PI*std::pow((diameter+clearance)/2,2)*depth*.98)throw std::runtime_error("The connector does not extend far enough into both cut halves.");
                         half=std::move(joined);
                     }
                     TriangleMesh pin(its_make_cylinder(diameter/2,depth*2-clearance,2*PI/48));
@@ -502,19 +502,19 @@ static json geometry(const json& r) {
             for(auto& pin:pins)meshes.push_back(std::move(pin));
         } else if(action=="union"||action=="difference"||action=="intersection") {
             auto other=Model::read_from_file(r.at("other").get<std::string>());auto b=other.mesh();
-            if(mesh.its.indices.size()+b.its.indices.size()>300000)throw std::runtime_error("Boolesche Operationen sind auf 300.000 Dreiecke begrenzt.");
+            if(mesh.its.indices.size()+b.its.indices.size()>300000)throw std::runtime_error("Boolean operations are limited to 300,000 triangles.");
             MeshBoolean::make_boolean(mesh,b,meshes,action=="union"?"UNION":action=="difference"?"A_NOT_B":"INTERSECTION");
         } else throw std::runtime_error("Unknown geometry operation");
     }
     json result=json::array();size_t count=0;
     for(auto& mesh:meshes) {
         if(mesh.empty())continue;
-        count+=mesh.its.indices.size();if(count>600000)throw std::runtime_error("Ergebnis überschreitet 600.000 Dreiecke.");
+        count+=mesh.its.indices.size();if(count>600000)throw std::runtime_error("The result exceeds 600,000 triangles.");
         auto box=mesh.bounding_box();std::string path=dir+"/result-"+std::to_string(result.size())+".stl";
-        if(!store_stl(path.c_str(),&mesh,true))throw std::runtime_error("Geometrie konnte nicht gespeichert werden.");
+        if(!store_stl(path.c_str(),&mesh,true))throw std::runtime_error("Geometry could not be saved.");
         result.push_back({{"path",path},{"center",{box.center().x(),box.center().y(),box.min.z()}},{"triangles",mesh.its.indices.size()},{"volume",mesh.volume()}});
     }
-    if(result.empty())throw std::runtime_error("Die Operation ergibt keine druckbare Geometrie.");
+    if(result.empty())throw std::runtime_error("The operation produces no printable geometry.");
     return {{"objects",result}};
 }
 

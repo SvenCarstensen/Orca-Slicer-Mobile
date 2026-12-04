@@ -39,7 +39,7 @@ final class MetalViewport: NSObject, FlutterPlatformView, UIGestureRecognizerDel
         metalView.preferredFramesPerSecond = 30
         metalView.isPaused = true
         metalView.enableSetNeedsDisplay = true
-        metalView.accessibilityLabel = "3D-Druckplatte. Objekt mit Finger oder Apple Pencil gedrückt halten und verschieben. Freie Druckplatte gedrückt halten für das Plattenmenü. Kurz ziehen zum Drehen, mit zwei Fingern zoomen."
+        metalView.accessibilityLabel = "3D build plate. Touch and hold an object with a finger or Apple Pencil to move it. Touch and hold an empty area of the plate to open the plate menu. Drag briefly to rotate, and pinch to zoom."
         movementEnabled = (args as? [String: Any])?["movementEnabled"] as? Bool ?? false
         do {
             renderer = try PlateRenderer(view: metalView)
@@ -101,7 +101,7 @@ final class MetalViewport: NSObject, FlutterPlatformView, UIGestureRecognizerDel
         channel.setMethodCallHandler { [weak self] call, result in
             guard let self else { result(nil); return }
             guard let renderer = self.renderer else {
-                result(FlutterError(code: "metal_unavailable", message: "Die 3D-Ansicht konnte nicht initialisiert werden.", details: nil)); return
+                result(FlutterError(code: "metal_unavailable", message: "The 3D view could not be initialized.", details: nil)); return
             }
             switch call.method {
             case "setMesh": renderer.update(call.arguments as? [String: Any] ?? [:], replaceMesh: true)

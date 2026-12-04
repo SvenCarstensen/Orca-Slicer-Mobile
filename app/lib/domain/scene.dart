@@ -128,7 +128,7 @@ class SceneObject {
   /// the footprint centre in place and place the new lowest point on the bed.
   SceneObject oriented(List<double> angles) {
     if (angles.length != 3 || angles.any((v) => !v.isFinite)) {
-      throw const FormatException('Ungültige Ausrichtung.');
+      throw const FormatException('Invalid orientation.');
     }
     final old = bounds;
     final rotated = copyWith(rotation: List.unmodifiable(angles)).grounded();
@@ -165,12 +165,12 @@ class SceneObject {
 
   static Map<String, Map<int, int>> readPaint(dynamic input, int triangles) {
     if (input == null) return const {};
-    if (input is! Map) throw const FormatException('Ungültige Bemalung.');
+    if (input is! Map) throw const FormatException('Invalid painting data.');
     final result = <String, Map<int, int>>{};
     for (final entry in input.entries) {
       if (!['material', 'support', 'seam', 'fuzzy'].contains(entry.key) ||
           entry.value is! List) {
-        throw const FormatException('Ungültige Bemalung.');
+        throw const FormatException('Invalid painting data.');
       }
       final values = <int, int>{};
       for (final row in entry.value as List) {
@@ -182,7 +182,7 @@ class SceneObject {
             row[0] >= triangles ||
             row[1] < 1 ||
             row[1] > (entry.key == 'material' ? 16 : 2)) {
-          throw const FormatException('Ungültige bemalte Fläche.');
+          throw const FormatException('Invalid painted face.');
         }
         values[row[0] as int] = row[1] as int;
       }

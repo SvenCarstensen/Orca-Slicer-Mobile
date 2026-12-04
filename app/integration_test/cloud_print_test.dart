@@ -68,10 +68,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cloud-Druck einrichten'));
+        await tester.tap(find.text('Set up cloud printing'));
         await tester.pumpAndSettle();
-        expect(find.text('Slicer-Dateien lokal geprüft'), findsOneWidget);
-        expect(find.text('Slicer-Dateien importieren'), findsOneWidget);
+        expect(find.text('Slicer files checked locally'), findsOneWidget);
+        expect(find.text('Import slicer files'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await cloud.removeSigning();
         expect(cloud.signingReady, false);

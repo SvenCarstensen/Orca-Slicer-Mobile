@@ -13,14 +13,14 @@ class UserPresets {
 
   static List<Map<String, dynamic>> decode(String text) {
     if (text.length > 8 * 1024 * 1024) {
-      throw const FormatException('Die Profilbibliothek ist zu groß.');
+      throw const FormatException('The preset library is too large.');
     }
     final data = jsonDecode(text);
     if (data is! Map ||
         data['version'] != 1 ||
         data['presets'] is! List ||
         (data['presets'] as List).length > 500) {
-      throw const FormatException('Ungültige Profilbibliothek.');
+      throw const FormatException('Invalid preset library.');
     }
     final ids = <String>{};
     return (data['presets'] as List).map((raw) {
@@ -34,14 +34,14 @@ class UserPresets {
           raw['compatible'] is! List ||
           !(raw['compatible'] as List).every((v) => v is String) ||
           !ids.add(raw['id'] as String)) {
-        throw const FormatException('Ungültiges Benutzerprofil.');
+        throw const FormatException('Invalid user preset.');
       }
       final config = Map<String, dynamic>.from(raw['config'] as Map);
       if (config.containsKey('post_process') ||
           config.values.any(
             (v) => v is! String && (v is! List || !v.every((s) => s is String)),
           )) {
-        throw const FormatException('Ungültige Profileinstellungen.');
+        throw const FormatException('Invalid preset settings.');
       }
       return <String, dynamic>{
         ...Map<String, dynamic>.from(raw),

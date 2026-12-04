@@ -95,17 +95,17 @@ void main() {
         MaterialApp(
           home: Scaffold(
             appBar: AppBar(
-              title: const Text('AMS-Trocknung · Offline-Simulatortest'),
+              title: const Text('AMS drying · Offline-Simulatortest'),
             ),
             body: SingleChildScrollView(child: AmsDryingPanel(printer: p)),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Trocknung einstellen'));
+      await tester.tap(find.text('Configure drying'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), '60');
-      await tester.tap(find.text('Trocknung starten'));
+      await tester.tap(find.text('Start drying'));
       await tester.pumpAndSettle();
       for (var i = 0; i < 100 && p.calls.isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 20));
@@ -122,7 +122,7 @@ void main() {
       p.notifyListeners();
       await tester.pumpAndSettle();
       expect(find.textContaining('240 min'), findsOneWidget);
-      await tester.tap(find.text('Trocknung stoppen'));
+      await tester.tap(find.text('Stop drying'));
       await tester.pumpAndSettle();
       for (var i = 0; i < 100 && p.calls.length < 2; i++) {
         await tester.pump(const Duration(milliseconds: 20));

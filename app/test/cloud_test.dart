@@ -66,7 +66,7 @@ void main() {
       await cloud.logout();
       expect(cloud.loggedIn, false);
       expect(saved, isNull);
-      expect(cloud.error, contains('Lokal abgemeldet'));
+      expect(cloud.error, contains('Signed out locally'));
       cloud.dispose();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(CloudController.mobile, null);

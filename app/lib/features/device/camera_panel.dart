@@ -66,10 +66,10 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.videocam_outlined),
               const SizedBox(width: 8),
-              const Text('Kamera', style: TextStyle(fontSize: 18)),
+              const Text('Camera', style: TextStyle(fontSize: 18)),
               const Spacer(),
               IconButton(
-                tooltip: widget.fullscreen ? 'Vollbild schließen' : 'Vollbild',
+                tooltip: widget.fullscreen ? 'Exit full screen' : 'Full screen',
                 icon: Icon(
                   widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
                 ),
@@ -103,7 +103,7 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
               DropdownButton<String>(
                 value: mode,
                 items: const [
-                  DropdownMenuItem(value: 'auto', child: Text('Automatisch')),
+                  DropdownMenuItem(value: 'auto', child: Text('Automatic')),
                   DropdownMenuItem(value: 'mjpeg', child: Text('MJPEG')),
                   DropdownMenuItem(
                     value: 'rtsps',
@@ -142,27 +142,27 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
             runSpacing: 8,
             children: [
               for (final item in [
-                ('cameraRecord', 'Aufnahme'),
-                ('cameraTimelapse', 'Zeitraffer'),
+                ('cameraRecord', 'Recording'),
+                ('cameraTimelapse', 'Timelapse'),
               ])
                 PopupMenuButton<bool>(
                   enabled: widget.printer.connected && !widget.printer.busy,
-                  tooltip: '${item.$2} am Drucker einstellen',
+                  tooltip: 'Set ${item.$2} on the printer',
                   onSelected: (v) =>
                       widget.printer.control({'action': item.$1, 'enabled': v}),
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: true,
-                      child: Text('${item.$2} aktivieren'),
+                      child: Text('Enable ${item.$2}'),
                     ),
                     PopupMenuItem(
                       value: false,
-                      child: Text('${item.$2} deaktivieren'),
+                      child: Text('Disable ${item.$2}'),
                     ),
                   ],
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Text('${item.$2} am Drucker'),
+                    child: Text('${item.$2} on the printer'),
                   ),
                 ),
               TextButton(
@@ -175,23 +175,23 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
                           if (mounted) {
                             setState(
                               () => diagnostics =
-                                  '${data?['width'] ?? 0} × ${data?['height'] ?? 0} · ${data?['framesAccepted'] ?? 0} Bilder empfangen',
+                                  '${data?['width'] ?? 0} × ${data?['height'] ?? 0} · ${data?['framesAccepted'] ?? 0} frames received',
                             );
                           }
                         } on PlatformException {
                           if (mounted) {
                             setState(
-                              () => diagnostics = 'Kamera nicht erreichbar.',
+                              () => diagnostics = 'Camera is unreachable.',
                             );
                           }
                         }
                       },
-                child: const Text('Verbindungsinfo'),
+                child: const Text('Connection information'),
               ),
             ],
           ),
           const Text(
-            'Aufnahmen werden auf dem Drucker gespeichert. Verfügbarkeit und Zeitraffer hängen von Modell, Speicherkarte und Druckauftrag ab.',
+            'Recordings are saved on the printer. Availability and timelapse depend on the model, memory card, and print job.',
             style: TextStyle(color: Colors.white60, fontSize: 12),
           ),
           if (diagnostics != null) Text(diagnostics!),
@@ -207,12 +207,12 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
                               revision++;
                             }),
                 icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-                label: Text(playing ? 'Kamera stoppen' : 'Livebild starten'),
+                label: Text(playing ? 'Stop camera' : 'Start live view'),
               ),
               const SizedBox(width: 12),
               const Expanded(
                 child: Text(
-                  'LAN-Liveview muss am Drucker aktiviert sein.',
+                  'LAN live view must be enabled on the printer.',
                   style: TextStyle(color: Colors.white60),
                 ),
               ),

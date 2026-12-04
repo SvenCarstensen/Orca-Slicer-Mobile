@@ -35,6 +35,7 @@ class PlateStudioApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Bambu Studio for iPad',
+    locale: const Locale('en'),
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,

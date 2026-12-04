@@ -5,15 +5,15 @@ class AmsDryingPanel extends StatelessWidget {
   final PrinterController printer;
   const AmsDryingPanel({super.key, required this.printer});
   static String statusLabel(int status) => switch (status) {
-    0 => 'Aus',
-    1 => 'Prüfung',
-    2 => 'Trocknet',
-    3 => 'Kühlt ab',
-    4 => 'Wird gestoppt',
-    5 => 'Fehler',
-    6 => 'Heizungsfehler',
-    7 => 'Gerätetest',
-    _ => 'Unbekannt',
+    0 => 'Off',
+    1 => 'Checking',
+    2 => 'Drying',
+    3 => 'Cooling down',
+    4 => 'Stopping',
+    5 => 'Error',
+    6 => 'Heater error',
+    7 => 'Device test',
+    _ => 'Unknown',
   };
   Future<void> start(BuildContext context, Map<String, dynamic> dryer) async {
     final settings = dryer['settings'] as Map? ?? {};
@@ -38,7 +38,7 @@ class AmsDryingPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text('${dryer['name']} · Trocknen'),
+          title: Text('${dryer['name']} · Drying'),
           content: SizedBox(
             width: 430,
             child: SingleChildScrollView(
@@ -46,12 +46,12 @@ class AmsDryingPanel extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Einstellungen passend zu allen eingelegten Filamenten und Spulen wählen. Der Start heizt das AMS auf.',
+                    'Choose settings suitable for all loaded filaments and spools. Starting drying heats the AMS.',
                   ),
                   TextField(
                     controller: filament,
                     decoration: const InputDecoration(
-                      labelText: 'Material (z. B. PLA, PETG, PA-CF)',
+                      labelText: 'Material (e.g. PLA, PETG, PA-CF)',
                     ),
                   ),
                   TextField(
@@ -59,19 +59,19 @@ class AmsDryingPanel extends StatelessWidget {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText:
-                          'Temperatur (${dryer['minTemp']}–${dryer['maxTemp']} °C)',
+                          'Temperature (${dryer['minTemp']}–${dryer['maxTemp']} °C)',
                     ),
                   ),
                   TextField(
                     controller: hours,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Dauer (1–72 Stunden)',
+                      labelText: 'Duration (1–72 hours)',
                     ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Die Trocknung wird am Drucker ausgeführt und läuft auch bei geschlossener App weiter.',
+                    'Drying runs on the printer and continues when the app is closed.',
                   ),
                   if (error != null)
                     Text(
@@ -85,7 +85,7 @@ class AmsDryingPanel extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Abbrechen'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () {
@@ -102,13 +102,13 @@ class AmsDryingPanel extends StatelessWidget {
                     ).hasMatch(filament.text.trim())) {
                   set(
                     () => error =
-                        'Material, zulässige Temperatur und 1–72 Stunden eingeben.',
+                        'Enter a material, an allowed temperature, and 1–72 hours.',
                   );
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Trocknung starten'),
+              child: const Text('Start drying'),
             ),
           ],
         ),
@@ -138,11 +138,11 @@ class AmsDryingPanel extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         const Text(
-          'AMS-Trocknung',
+          'AMS drying',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         if (printer.dryers.isEmpty)
-          const Text('Noch keine AMS-Trocknerdaten empfangen.'),
+          const Text('No AMS dryer data received yet.'),
         for (final dryer in printer.dryers)
           Card(
             child: Padding(
@@ -154,7 +154,7 @@ class AmsDryingPanel extends StatelessWidget {
                     '${dryer['name']} · ID ${dryer['id']} · ${statusLabel(dryer['status'] as int? ?? -1)}',
                   ),
                   Text(
-                    '${dryer['temperature'] ?? '–'} °C · ${dryer['humidity'] ?? '–'} % Feuchte · ${dryer['minutes'] ?? 0} min verbleibend',
+                    '${dryer['temperature'] ?? '–'} °C · ${dryer['humidity'] ?? '–'} % humidity · ${dryer['minutes'] ?? 0} min remaining',
                   ),
                   if (dryer['reason'] != null && dryer['reason'] != '')
                     Text(
@@ -172,7 +172,7 @@ class AmsDryingPanel extends StatelessWidget {
                             ? null
                             : () => start(context, dryer),
                         icon: const Icon(Icons.air),
-                        label: const Text('Trocknung einstellen'),
+                        label: const Text('Configure drying'),
                       ),
                       OutlinedButton(
                         onPressed:
@@ -186,7 +186,7 @@ class AmsDryingPanel extends StatelessWidget {
                                 'ams': dryer['id'],
                                 'enabled': false,
                               }),
-                        child: const Text('Trocknung stoppen'),
+                        child: const Text('Stop drying'),
                       ),
                     ],
                   ),

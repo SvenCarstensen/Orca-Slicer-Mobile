@@ -15,11 +15,11 @@ extern "C" void* bs_camera_open(const char* url,const char* ca) {
     obn::lan_tls::registry_set_ca_file(ca);
     auto* c=new Camera;
     if(Bambu_Create(&c->tunnel,url) || Bambu_Open(c->tunnel) || Bambu_StartStream(c->tunnel,true)) {
-        error="Kamera konnte nicht geöffnet werden. Prüfe LAN-Liveview, Zugriffscode und Kameramodus.";
+        error="Could not open the camera. Check LAN live view, access code, and camera mode.";
         if(c->tunnel){Bambu_Close(c->tunnel);Bambu_Destroy(c->tunnel);}delete c;return nullptr;
     }
     Bambu_StreamInfo info{};
-    if(Bambu_GetStreamInfo(c->tunnel,0,&info)) {bs_camera_close(c);error="Kameraformat konnte nicht gelesen werden.";return nullptr;}
+    if(Bambu_GetStreamInfo(c->tunnel,0,&info)) {bs_camera_close(c);error="Could not read the camera format.";return nullptr;}
     c->format=info.sub_type;return c;
 }
 extern "C" int bs_camera_read(void* handle,const uint8_t** bytes,int* length,int* format) {
