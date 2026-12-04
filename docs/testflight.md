@@ -7,11 +7,11 @@ This is an independent, unofficial project, not a Bambu Lab product or endorseme
 - App: **Bambu Studio for iPad**
 - Bundle ID: `de.appcreation.bambustudioipad`
 - App Store Connect app ID: `6842894550`
-- Initial beta: **0.3.0 (4)**
+- Initial tester build: **0.3.0 (5)**
 - Platform: iPad only, iPadOS 18.0 or later, arm64; testing targets are Apple-silicon 11-inch and 13-inch iPads.
 - Price intention: free. Android is planned, not part of this build.
 
-The App Store Connect record and App Store distribution profile are configured. Build upload, processing, export compliance, and external beta review must each succeed before external testers can install it. A repository release or a successful archive alone does not make a build available in TestFlight.
+The App Store Connect record and App Store distribution profile are configured. Builds 4 and 5 were uploaded successfully on December 4, 2026. **Use build 5**: it supersedes build 4 with the native slicer's disk-space API declaration. The external group **Early iPad Testers** and the internal group **Internal Validation** are configured, with no testers invited. English beta metadata and review contact details are saved. Build processing, export compliance, and external beta review must each succeed before external testers can install it. A repository release or a successful archive alone does not make a build available in TestFlight.
 
 ## Beta description
 
@@ -47,11 +47,15 @@ From the repository root, after generating the Flutter release configuration:
 ```sh
 xcodebuild -workspace app/ios/Runner.xcworkspace -scheme Runner \
   -configuration Release -destination 'generic/platform=iOS' \
-  -archivePath Build/testflight/0.3.0-4/BambuStudio.xcarchive archive \
+  -archivePath Build/testflight/0.3.0-5/BambuStudio.xcarchive archive \
   BAMBU_SIGNING_TEAM=YOUR_TEAM_ID \
   BAMBU_PROVISIONING_PROFILE='Your App Store profile name'
 ```
 
 The `BAMBU_` build settings apply only to Runner. Do not pass a global `PROVISIONING_PROFILE_SPECIFIER`: Swift package resource bundles do not accept provisioning profiles. The repository does not contain an Apple signing certificate or private key.
 
-The app privacy manifest declares file metadata access for app-container and user-selected files, and elapsed-time measurements for local processing/network timers. Flutter and plugins supply their own manifests. See [privacy information](privacy.md). Encryption uses standard TLS and authentication code, including bundled OpenSSL, so export compliance must be answered for the actual binary; it must not be described as using only operating-system encryption. No blanket encryption exemption is hard-coded into Info.plist.
+The app privacy manifest declares file metadata access for app-container and user-selected files, elapsed-time measurements for local processing/network timers, and disk-space checks before writing temporary files (`Model::get_backup_path`). Flutter and plugins supply their own manifests. See [privacy information](privacy.md). Encryption uses standard TLS and authentication code, including bundled OpenSSL, so export compliance must be answered for the actual binary; it must not be described as using only operating-system encryption. No blanket encryption exemption is hard-coded into Info.plist.
+
+## Verification
+
+The device release build and signed archive succeeded. Code signatures and embedded provisioning were verified; the app is iPad-only, arm64, requires iPadOS 18.0, and is not debuggable. App, Flutter, and plugin privacy manifests are bundled. `flutter analyze` reported no issues and all 75 unit/widget tests passed during preparation. Build 5 changes only version metadata and the disk-space privacy declaration; its archive and signature were rechecked. Physical-iPad and real-printer validation remain outstanding.
