@@ -11,7 +11,9 @@ This is an independent, unofficial project, not a Bambu Lab product or endorseme
 - Platform: iPad only, iPadOS 18.0 or later, arm64; testing targets are Apple-silicon 11-inch and 13-inch iPads.
 - Price intention: free. Android is planned, not part of this build.
 
-The App Store Connect record and App Store distribution profile are configured. Builds 4 and 5 were uploaded successfully on December 4, 2026. **Use build 5**: it supersedes build 4 with the native slicer's disk-space API declaration. The external group **Early iPad Testers** and the internal group **Internal Validation** are configured, with no testers invited. English beta metadata and review contact details are saved. Apple processing is complete for build 5. Its current status is **Missing Compliance**. The build-specific English testing instructions are saved, but assigning it to a group is blocked by export compliance. France is included at the maintainer's request, and App Store Connect requires the French encryption declaration approval. No such document is available, so Beta App Review has not been submitted. See [export compliance preparation](export-compliance.md). External testers cannot install the build yet. A repository release or a successful archive alone does not make a build available in TestFlight.
+The App Store Connect record and App Store distribution profile are configured. Builds 4 and 5 were uploaded successfully on December 4, 2026. **Use build 5**: it supersedes build 4 with the native slicer's disk-space API declaration. The external group **Early iPad Testers** and the internal group **Internal Validation** are configured, with no testers invited. English beta metadata and review contact details are saved. Apple processing is complete for build 5. Following the maintainer's revised scope, **France is excluded from this first beta**. Standard encryption outside Apple's OS remains correctly declared, and the France distribution question is saved as **No**. Build 5 is assigned to **Early iPad Testers** and was submitted to Beta App Review on December 4, 2026. Its current status is **Waiting for Review**. Automatic tester notification was left off, and no public invitation link exists. See [export compliance](export-compliance.md). Apple approval is still required before external installation.
+
+For this beta, invite only testers outside France and confirm eligibility before adding them. The export-compliance answer records the distribution scope; it is not evidence that TestFlight applies a geographic installation block. Keep invitations controlled and do not publish an unrestricted signup link. No ANSSI declaration has been filed. Reassess the French requirements before expanding testing to France.
 
 ## Beta description
 
@@ -22,6 +24,8 @@ This first beta brings model preparation, local slicing, and 3D toolpath preview
 This is an early development snapshot, not complete desktop feature parity. Validation so far is automated and simulator-based; real iPad, Apple Pencil, printer, AMS, and firmware combinations need testing. Cloud printing is unavailable pending an official mobile identity or interface. Android is planned for later. Source code and known limitations are available on GitHub.
 
 ## What to test
+
+This beta is not available to testers in France. This restriction is also saved in build 5's TestFlight testing instructions.
 
 1. Launch on an 11-inch or 13-inch Apple-silicon iPad and check layout in both orientations.
 2. Import a small STL or 3MF, or add a primitive. Move, rotate, and scale models with touch and Apple Pencil, including multiple selections.
