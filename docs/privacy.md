@@ -1,0 +1,27 @@
+# Privacy information
+
+Updated December 4, 2026 for the first TestFlight build.
+
+Bambu Studio for iPad is an independent, unofficial project maintained by AppCreation GmbH. It is not a Bambu Lab product and is not endorsed by Bambu Lab. Privacy questions and deletion requests for feedback sent to the maintainer can be addressed to **mail@appcreation.de**.
+
+## Local work
+
+Model preparation, editing, slicing, and toolpath preview run on the iPad. Projects, imported model copies, presets, and generated print files are stored in the app's local storage or a location you select. File import, export, and sharing use the iPadOS document picker and share sheet. A cloud storage provider you choose in those system interfaces processes files under its own policy.
+
+The app does not include advertising, cross-app tracking, or an AppCreation analytics service. Local slicing does not upload models to AppCreation or require an account.
+
+## Optional printer and account connections
+
+When you connect a printer, the app uses its IP address, serial number, and LAN access code to communicate with that printer. Printer status, AMS information, file listings, and camera images are requested when you use the corresponding features. Uploading or starting a LAN print sends the selected print file and commands to your printer. These operations do not use an AppCreation server.
+
+Optional Bambu account sign-in opens Bambu Lab's website. Credentials entered there are handled by Bambu Lab. The app receives the account session needed to request your linked printers, status, and history from Bambu services. Account session data and any manually imported signing credentials are stored in the iPadOS Keychain with device-only, unlocked-device accessibility. Sign out in the app to remove the saved account session; imported signing credentials have a separate removal control. Bambu Lab's services and any linked third-party sign-in provider apply their own privacy policies. Review the policy linked on their sign-in page before signing in.
+
+Cloud printing is not available in this first beta: an officially accepted mobile application identity or interface is still required. No production Bambu Lab private signing key is bundled with the app.
+
+## TestFlight and voluntary feedback
+
+Apple operates TestFlight and may provide installation, usage, crash, and feedback information through App Store Connect under Apple's TestFlight terms and privacy policy. This is separate from the app's own code. If you send a screenshot, log, email, or GitHub issue, the maintainer receives the information you include. GitHub issues are public. Remove account tokens, access codes, printer serial numbers, private model files, and unrelated personal information before posting publicly.
+
+## Storage and controls
+
+You can work without a cloud account and deny local-network access when not testing a printer. Manage local-network permission in iPadOS Settings. Delete exported files in their selected storage location; removing the app removes its app-container data, but exported copies and Keychain entries can have different lifetimes. Sign out and remove imported signing credentials before uninstalling when you want to clear those entries. Account data held by Bambu Lab must be managed through Bambu Lab.

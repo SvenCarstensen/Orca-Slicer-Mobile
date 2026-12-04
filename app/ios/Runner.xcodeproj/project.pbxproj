@@ -7,13 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C47000000000000000000003 /* CutConnectorGizmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47000000000000000000004 /* CutConnectorGizmo.swift */; };
-		C47000000000000000000001 /* CutPlaneGizmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47000000000000000000002 /* CutPlaneGizmo.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		17B01DAE38546B30CF524C04 /* TransformGizmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155A8133671A69CDE1067B8B /* TransformGizmo.swift */; };
 		2D54DED6DDA8DA1C5ED610E8 /* CameraViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 902ACFADDA6B624F7FC27273 /* CameraViewport.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		4A013EF9F19C5605DCA07981 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 501F6AD3CFD2326CAA2BB502 /* PrivacyInfo.xcprivacy */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
@@ -21,6 +20,8 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A2DC50B6A50D7FB36A470C0C /* MobileServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D23225FC77143960FA6F17B /* MobileServices.swift */; };
+		C47000000000000000000001 /* CutPlaneGizmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47000000000000000000002 /* CutPlaneGizmo.swift */; };
+		C47000000000000000000003 /* CutConnectorGizmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C47000000000000000000004 /* CutConnectorGizmo.swift */; };
 		FEF824C2EA5906E9CFC43557 /* MetalViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A6B6B128FD855B662D2EC79 /* MetalViewport.swift */; };
 /* End PBXBuildFile section */
 
@@ -48,8 +49,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		C47000000000000000000004 /* CutConnectorGizmo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CutConnectorGizmo.swift; sourceTree = "<group>"; };
-		C47000000000000000000002 /* CutPlaneGizmo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CutPlaneGizmo.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		155A8133671A69CDE1067B8B /* TransformGizmo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransformGizmo.swift; sourceTree = "<group>"; };
@@ -57,6 +56,7 @@
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		4D23225FC77143960FA6F17B /* MobileServices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileServices.swift; sourceTree = "<group>"; };
+		501F6AD3CFD2326CAA2BB502 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6A6B6B128FD855B662D2EC79 /* MetalViewport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MetalViewport.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -71,6 +71,8 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C47000000000000000000002 /* CutPlaneGizmo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CutPlaneGizmo.swift; sourceTree = "<group>"; };
+		C47000000000000000000004 /* CutConnectorGizmo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CutConnectorGizmo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -142,6 +144,7 @@
 				155A8133671A69CDE1067B8B /* TransformGizmo.swift */,
 				C47000000000000000000002 /* CutPlaneGizmo.swift */,
 				C47000000000000000000004 /* CutConnectorGizmo.swift */,
+				501F6AD3CFD2326CAA2BB502 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -247,6 +250,7 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				4A013EF9F19C5605DCA07981 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -424,7 +428,7 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
 				PRODUCT_NAME = "Bambu Studio for iPad";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -441,7 +445,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -458,7 +462,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad";
@@ -473,7 +477,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad";
@@ -623,7 +627,7 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
 				PRODUCT_NAME = "Bambu Studio for iPad";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -640,7 +644,10 @@
 				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "$(BAMBU_SIGNING_TEAM)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Bambu Studio for iPad";
@@ -663,8 +670,9 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.community.plateStudio;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
 				PRODUCT_NAME = "Bambu Studio for iPad";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "$(BAMBU_PROVISIONING_PROFILE)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 2;

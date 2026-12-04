@@ -8,9 +8,9 @@ The app will be **free**. An **Android version is planned**, but only the iPad p
 
 ## Early development snapshot — testers wanted
 
-**Version 0.3.0+3, December 4, 2026.** This is an initial public development snapshot, not a finished product or a complete replacement for desktop Bambu Studio. Validation so far uses automated tests and the iPad Simulator. Real iPads, Apple Pencil, and the different printer/firmware combinations need further testing.
+**Version 0.3.0+4, December 4, 2026.** This is an initial public development snapshot, not a finished product or a complete replacement for desktop Bambu Studio. Validation so far uses automated tests and the iPad Simulator. Real iPads, Apple Pencil, and the different printer/firmware combinations need further testing.
 
-**Interested in trying it? Contact the maintainer for a TestFlight invitation.** Register your interest in a [GitHub issue](https://github.com/SvenCarstensen/BambuStudio-for-iPad/issues). The maintainer can invite testers once a test build is approved. There is no public TestFlight link yet, and no TestFlight build has been published from this snapshot.
+**Interested in trying it? Contact the maintainer for a TestFlight invitation.** Register your interest in a [GitHub issue](https://github.com/SvenCarstensen/BambuStudio-for-iPad/issues). The maintainer can invite testers once a test build is approved. There is no public TestFlight link yet. The first signed beta, 0.3.0 (4), is being uploaded and must complete Apple processing, export compliance, and external beta review before invitations can be used. See the [TestFlight release notes](docs/testflight.md) and [privacy information](docs/privacy.md).
 
 Please include your iPad model, iPadOS version, printer model, and firmware. Feedback on interaction, import/export, slicing, LAN connectivity, AMS, and camera behavior is welcome. Report bugs with reproducible steps and, where useful, a non-confidential model file. Please do not post invitation email addresses or credentials in public issues.
 
@@ -113,7 +113,7 @@ flutter build ios --release --no-codesign
 open ios/Runner.xcworkspace
 ```
 
-Choose your own signing team and, if necessary, bundle ID in Xcode. An unsigned build cannot be installed directly on a physical iPad. TestFlight also requires Apple signing, App Store Connect configuration, and an approved test build; publishing this repository does not complete those steps.
+The release bundle ID is `de.appcreation.bambustudioipad`. For a fork, choose your own signing team and bundle ID in Xcode and adjust `scripts/configure_xcode.rb`. The [TestFlight release guide](docs/testflight.md) documents the app-scoped manual signing settings. An unsigned build cannot be installed directly on a physical iPad. TestFlight also requires Apple signing, App Store Connect configuration, and an approved test build; publishing this repository does not complete those steps.
 
 After changes to `Core/`, rebuild and package the native libraries. Run Flutter/Xcode builds that generate the same SwiftPM files sequentially.
 
