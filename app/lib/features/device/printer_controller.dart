@@ -31,12 +31,19 @@ class PrinterController extends ChangeNotifier {
         result.add({
           ...Map<String, dynamic>.from(tray as Map),
           'slot': a * 4 + t,
+          'ams': a,
+          'tray': t,
           'label': 'AMS ${a + 1} · ${t + 1}',
         });
       }
     }
     return result;
   }
+
+  List<Map<String, dynamic>> get dryers => (state['dryers'] as List? ?? [])
+      .whereType<Map>()
+      .map((d) => Map<String, dynamic>.from(d))
+      .toList();
 
   @override
   void notifyListeners() {

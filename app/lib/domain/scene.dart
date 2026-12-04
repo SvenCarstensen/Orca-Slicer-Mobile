@@ -5,16 +5,23 @@ import 'mesh.dart';
 /// Immutable project objects; buffers are shared by undo snapshots, never mutated.
 class SceneObject {
   final String id, name;
+  final String? parentId;
+  final String volumeType;
+  final Map<String, Map<int, int>> paint;
   final MeshData mesh;
   final int plate, filament;
   final bool printable;
   final List<double> position, rotation, scale;
   final Map<String, String> overrides;
   final List<List<double>> layerRanges;
+  final List<double> layerProfile;
   const SceneObject({
     required this.id,
     required this.name,
     required this.mesh,
+    this.parentId,
+    this.volumeType = 'part',
+    this.paint = const {},
     this.plate = 0,
     this.filament = 1,
     this.printable = true,
@@ -23,10 +30,15 @@ class SceneObject {
     this.scale = const [1, 1, 1],
     this.overrides = const {},
     this.layerRanges = const [],
+    this.layerProfile = const [],
   });
   SceneObject copyWith({
     String? id,
     String? name,
+    MeshData? mesh,
+    String? parentId,
+    String? volumeType,
+    Map<String, Map<int, int>>? paint,
     int? plate,
     int? filament,
     bool? printable,
@@ -35,10 +47,14 @@ class SceneObject {
     List<double>? scale,
     Map<String, String>? overrides,
     List<List<double>>? layerRanges,
+    List<double>? layerProfile,
   }) => SceneObject(
     id: id ?? this.id,
     name: name ?? this.name,
-    mesh: mesh,
+    mesh: mesh ?? this.mesh,
+    parentId: parentId ?? this.parentId,
+    volumeType: volumeType ?? this.volumeType,
+    paint: paint ?? this.paint,
     plate: plate ?? this.plate,
     filament: filament ?? this.filament,
     printable: printable ?? this.printable,
@@ -47,6 +63,11 @@ class SceneObject {
     scale: scale ?? this.scale,
     overrides: overrides ?? this.overrides,
     layerRanges: layerRanges ?? this.layerRanges,
+    layerProfile:
+        layerProfile ??
+        (mesh != null || rotation != null || scale != null
+            ? const []
+            : this.layerProfile),
   );
   Float32List transformed() {
     final result = Float32List(mesh.vertices.length);
@@ -103,14 +124,72 @@ class SceneObject {
     return copyWith(position: [position[0], position[1], position[2] - b[2]]);
   }
 
+  /// Apply a native orientation without baking transforms into the mesh. Keep
+  /// the footprint centre in place and place the new lowest point on the bed.
+  SceneObject oriented(List<double> angles) {
+    if (angles.length != 3 || angles.any((v) => !v.isFinite)) {
+      throw const FormatException('Ungültige Ausrichtung.');
+    }
+    final old = bounds;
+    final rotated = copyWith(rotation: List.unmodifiable(angles)).grounded();
+    final next = rotated.bounds;
+    return rotated.copyWith(
+      position: [
+        rotated.position[0] + (old[0] + old[3] - next[0] - next[3]) / 2,
+        rotated.position[1] + (old[1] + old[4] - next[1] - next[4]) / 2,
+        rotated.position[2],
+      ],
+    );
+  }
+
   Map<String, Object?> metadata(int first) => {
+    'id': id,
+    'parentId': ?parentId,
+    'volumeType': volumeType,
+    'paint': paintJson,
     'start': first,
     'count': mesh.triangleCount,
     'name': name,
     'filament': filament,
     'settings': overrides,
     'layerRanges': layerRanges,
+    'layerProfile': layerProfile,
   };
+
+  Map<String, Object?> get paintJson => {
+    for (final entry in paint.entries)
+      entry.key: [
+        for (final value in entry.value.entries) [value.key, value.value],
+      ],
+  };
+
+  static Map<String, Map<int, int>> readPaint(dynamic input, int triangles) {
+    if (input == null) return const {};
+    if (input is! Map) throw const FormatException('Ungültige Bemalung.');
+    final result = <String, Map<int, int>>{};
+    for (final entry in input.entries) {
+      if (!['material', 'support', 'seam', 'fuzzy'].contains(entry.key) ||
+          entry.value is! List) {
+        throw const FormatException('Ungültige Bemalung.');
+      }
+      final values = <int, int>{};
+      for (final row in entry.value as List) {
+        if (row is! List ||
+            row.length != 2 ||
+            row[0] is! int ||
+            row[1] is! int ||
+            row[0] < 0 ||
+            row[0] >= triangles ||
+            row[1] < 1 ||
+            row[1] > (entry.key == 'material' ? 16 : 2)) {
+          throw const FormatException('Ungültige bemalte Fläche.');
+        }
+        values[row[0] as int] = row[1] as int;
+      }
+      result[entry.key as String] = Map.unmodifiable(values);
+    }
+    return Map.unmodifiable(result);
+  }
 }
 
 Uint8List binaryStl(Float32List vertices) {

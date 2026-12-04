@@ -11,8 +11,9 @@ class ToolpathView extends StatefulWidget {
 }
 
 class _ToolpathViewState extends State<ToolpathView> {
-  bool travel = false, allLayers = false, spatial = false;
-  double yaw = .55, pitch = .65;
+  static const initialYaw = .55, initialPitch = .65;
+  bool travel = false, spatial = true;
+  double yaw = initialYaw, pitch = initialPitch;
   String colorMode = 'Linientyp';
   final transform = TransformationController();
   @override
@@ -20,6 +21,29 @@ class _ToolpathViewState extends State<ToolpathView> {
     transform.dispose();
     super.dispose();
   }
+
+  Widget _plateChoice(StudioController c) => SizedBox(
+    width: 210,
+    child: DropdownButton<int>(
+      isExpanded: true,
+      value: c.activePlate,
+      items: [
+        for (var i = 0; i < c.plates.length; i++)
+          DropdownMenuItem(
+            value: i,
+            child: Text(
+              '${c.plates[i]}${c.plateSlices.containsKey(i) ? ' ✓' : ''}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: c.busy
+          ? null
+          : (i) {
+              if (i != null) c.selectPlate(i);
+            },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +53,7 @@ class _ToolpathViewState extends State<ToolpathView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (c.plates.length > 1) _plateChoice(c),
             const Icon(Icons.layers_outlined, size: 56, color: Colors.grey),
             const SizedBox(height: 16),
             const Text('Platte slicen oder G-Code öffnen'),
@@ -43,6 +68,7 @@ class _ToolpathViewState extends State<ToolpathView> {
       );
     }
     final layer = c.previewLayer.clamp(0, p.layers.length - 1);
+    final firstLayer = c.previewFirstLayer.clamp(0, layer);
     return Column(
       children: [
         Padding(
@@ -52,6 +78,7 @@ class _ToolpathViewState extends State<ToolpathView> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (c.plates.length > 1) _plateChoice(c),
               Text(
                 'Slicing-Ergebnis · ${Duration(seconds: p.seconds.round()).inHours} h ${(p.seconds / 60).round() % 60} min',
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -63,24 +90,29 @@ class _ToolpathViewState extends State<ToolpathView> {
                     .toList(),
                 onChanged: (v) => setState(() => colorMode = v!),
               ),
-              FilterChip(
+              ChoiceChip(
                 label: const Text('3D'),
                 selected: spatial,
-                onSelected: (v) => setState(() => spatial = v),
+                onSelected: (_) => setState(() => spatial = true),
+              ),
+              ChoiceChip(
+                label: const Text('Draufsicht'),
+                selected: !spatial,
+                onSelected: (_) => setState(() => spatial = false),
               ),
               FilterChip(
                 label: const Text('Fahrwege'),
                 selected: travel,
                 onSelected: (v) => setState(() => travel = v),
               ),
-              FilterChip(
-                label: const Text('Bis zur Schicht'),
-                selected: allLayers,
-                onSelected: (v) => setState(() => allLayers = v),
-              ),
               IconButton(
                 tooltip: 'Ansicht zurücksetzen',
-                onPressed: () => transform.value = Matrix4.identity(),
+                onPressed: () => setState(() {
+                  spatial = true;
+                  yaw = initialYaw;
+                  pitch = initialPitch;
+                  transform.value = Matrix4.identity();
+                }),
                 icon: const Icon(Icons.center_focus_strong),
               ),
             ],
@@ -109,11 +141,11 @@ class _ToolpathViewState extends State<ToolpathView> {
                       size: constraints.biggest,
                       painter: _Paths(
                         p,
+                        firstLayer,
                         layer,
                         c.printer.bed,
                         c.printer.depth,
                         travel,
-                        allLayers,
                         colorMode,
                         spatial,
                         yaw,
@@ -131,16 +163,28 @@ class _ToolpathViewState extends State<ToolpathView> {
                     Expanded(
                       child: RotatedBox(
                         quarterTurns: 3,
-                        child: Slider(
-                          value: layer.toDouble(),
+                        child: RangeSlider(
+                          values: RangeValues(
+                            firstLayer.toDouble(),
+                            layer.toDouble(),
+                          ),
                           min: 0,
-                          max: math.max(1, p.layers.length - 1).toDouble(),
-                          divisions: math.max(1, p.layers.length - 1),
-                          onChanged: (v) => c.setPreviewLayer(v.round()),
+                          max: (p.layers.length - 1).toDouble(),
+                          divisions: p.layers.length > 1
+                              ? p.layers.length - 1
+                              : null,
+                          semanticFormatterCallback: (v) =>
+                              'Schicht ${v.round() + 1}',
+                          onChanged: p.layers.length > 1
+                              ? (v) => c.setPreviewRange(
+                                  v.start.round(),
+                                  v.end.round(),
+                                )
+                              : null,
                         ),
                       ),
                     ),
-                    const Text('1'),
+                    Text('${firstLayer + 1}'),
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -153,13 +197,17 @@ class _ToolpathViewState extends State<ToolpathView> {
           child: Wrap(
             spacing: 18,
             children: [
-              Text('Schicht ${layer + 1} / ${p.layers.length}'),
-              Text('Z = ${p.layers[layer].z.toStringAsFixed(2)} mm'),
+              Text(
+                'Schichten ${firstLayer + 1}–${layer + 1} / ${p.layers.length}',
+              ),
+              Text(
+                'Z = ${p.layers[firstLayer].z.toStringAsFixed(2)}–${p.layers[layer].z.toStringAsFixed(2)} mm',
+              ),
               Text('${p.segments} Bewegungssegmente'),
               Text(
                 spatial
-                    ? '3D · Ziehen zum Drehen, Pinch zum Zoomen'
-                    : 'Draufsicht · Pinch zum Zoomen',
+                    ? '3D · Mit Finger oder Pencil ziehen zum Drehen · Mit zwei Fingern zoomen'
+                    : 'Draufsicht · Ziehen zum Verschieben · Mit zwei Fingern zoomen',
               ),
             ],
           ),
@@ -171,18 +219,18 @@ class _ToolpathViewState extends State<ToolpathView> {
 
 class _Paths extends CustomPainter {
   final Toolpath path;
-  final int layer;
+  final int firstLayer, layer;
   final double width, depth;
-  final bool travel, all, spatial;
+  final bool travel, spatial;
   final double yaw, pitch;
   final String mode;
   _Paths(
     this.path,
+    this.firstLayer,
     this.layer,
     this.width,
     this.depth,
     this.travel,
-    this.all,
     this.mode,
     this.spatial,
     this.yaw,
@@ -237,7 +285,8 @@ class _Paths extends CustomPainter {
     for (double y = 0; y <= depth; y += 10) {
       canvas.drawLine(project(0, y), project(width, y), grid);
     }
-    for (var i = all ? 0 : layer; i <= layer; i++) {
+    // Both slider handles are inclusive, initially covering the entire model.
+    for (var i = firstLayer; i <= layer; i++) {
       for (final v in path.layers[i].segments) {
         if (v[7] < 0 && !travel) continue;
         final color = v[7] < 0
@@ -256,7 +305,7 @@ class _Paths extends CustomPainter {
           project(v[0], v[1], v[2]),
           project(v[3], v[4], v[5]),
           Paint()
-            ..color = i == layer ? color : color.withValues(alpha: .28)
+            ..color = color
             ..strokeWidth = math.max(.65, v[6] * s)
             ..strokeCap = StrokeCap.round,
         );
@@ -270,9 +319,9 @@ class _Paths extends CustomPainter {
       old.yaw != yaw ||
       old.pitch != pitch ||
       old.path != path ||
+      old.firstLayer != firstLayer ||
       old.layer != layer ||
       old.travel != travel ||
-      old.all != all ||
       old.mode != mode ||
       old.width != width ||
       old.depth != depth;

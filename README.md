@@ -1,72 +1,69 @@
+> **Inoffizielles, unabhängiges Community-Projekt. Dies ist kein Projekt der Firma Bambu Lab und wird von Bambu Lab weder entwickelt noch offiziell unterstützt oder bestätigt.**
+
 # Bambu Studio for iPad
 
-Eigenständiger Community-Port mit Flutter für Apple-Silicon-iPads in 11 und 13 Zoll, ab iPadOS 18. Kein offizielles Produkt von Bambu Lab. Modellverarbeitung, Slicing, Vorschau und LAN-Kommunikation laufen auf dem iPad. Es gibt keinen Desktop-Server und keinen Cloud-Slicing-Dienst.
+Eine eigenständige Slicer-App für Apple-Silicon-iPads in **11 und 13 Zoll ab iPadOS 18**, mit Flutter-Oberfläche und dem originalen Bambu-Studio-C++-Slicer. Modellverarbeitung und Slicing laufen lokal auf dem iPad; eine laufende Desktop-Anwendung oder ein Slicing-Server ist nicht erforderlich.
 
-## Stand 0.3
+Die App wird **kostenlos** sein. Eine spätere **Android-Version ist geplant**; derzeit ist nur die iPad-Anbindung implementiert. Die Oberfläche ist überwiegend deutschsprachig.
 
-Die Oberfläche übernimmt die Arbeitsbereiche Vorbereiten, Vorschau, Gerät, Projekt und Kalibrierung der Desktop-Anwendung. Dies ist ein Entwicklungsstand, noch keine vollständige Funktionsgleichheit mit Bambu Studio.
+## Erster Entwicklungsstand – Tester gesucht
 
-| Bereich | Implementiert | Noch offen / Einschränkung |
+**Version 0.3.0+3, Stand 4. Dezember 2026.** Dies ist ein erster öffentlicher Entwicklungsstand, kein fertiges Produkt und noch kein vollständiger Ersatz für Bambu Studio am Desktop. Die bisherigen Prüfungen nutzen automatisierte Tests und den iPad-Simulator. Reale iPads, Apple Pencil und die verschiedenen Drucker-/Firmwarekombinationen benötigen weitere Tests.
+
+**Wer die App ausprobieren möchte, kann für eine TestFlight-Einladung Kontakt aufnehmen.** Bitte das Interesse in einem [GitHub-Issue](https://github.com/SvenCarstensen/BambuStudio-for-iPad/issues) melden. Der Maintainer kann Interessierte zu TestFlight einladen, sobald ein Testbuild freigegeben ist. In diesem Repository gibt es noch keinen öffentlichen TestFlight-Link; aus diesem Entwicklungsstand wurde bisher kein TestFlight-Build veröffentlicht.
+
+Hilfreich sind iPad-Modell, iPadOS-Version, Druckermodell und Firmware sowie Rückmeldungen zu Bedienung, Import/Export, Slicing, LAN-Verbindung, AMS und Kamera. Fehler bitte mit reproduzierbaren Schritten und gegebenenfalls einer nicht vertraulichen Modelldatei melden. E-Mail-Adresse für Einladungen und Zugangsdaten bitte nicht öffentlich in Issues posten.
+
+## Aktueller Funktionsumfang
+
+| Bereich | Im aktuellen Stand implementiert | Grenzen / noch offen |
 | --- | --- | --- |
-| Arbeitsfläche | Mehrere Objekte und Platten; Auswahl direkt im Metal-Modell; XYZ-Position, Rotation, Skalierung; Spiegeln, Duplizieren, Löschen, Auflegen, Anordnen; Undo/Redo | Transformationsgriffe und automatische Orientierung fehlen |
-| Modellwerkzeuge | Würfel, Kugel, Zylinder, extrudierter Text; horizontaler Schnitt mit geschlossenen Flächen; Aufteilen verbundener Komponenten; Vereinigung, Differenz und Schnittmenge mit dem originalen MCUT-Backend | Freie Schnittebenen, Verbinder, Text auf gekrümmten Flächen, Bemalung und Modifikatorvolumen fehlen. Boolesche Operationen bis 300.000 Eingabedreiecke. |
-| Dateien | STL; native Leser für 3MF, STEP, OBJ, AMF und SVG; STL-Export | STL, 3MF und die SVG-basierte Texterzeugung sind automatisiert geprüft; STEP, OBJ und AMF benötigen weitere Testdateien |
-| Projekte | 3MF mit Geometrie, iPad-Platten, Transformationen, Profilen, Filamentzuweisungen, Objekt- und Prozesseinstellungen sowie Schichthöhenbereichen; erneutes Öffnen | Desktop-3MF wird als Geometrie und Objekteinstellungen importiert; Drucker- und Materialprofile müssen anschließend passend gewählt werden. Bemalungen, Modifikatoren und eingebettete Assets werden nicht übernommen. Die Originaldatei bleibt unverändert. iPad-Plattenzuordnung liegt in einer 3MF-Erweiterung, die Desktop-Studio nicht auswertet. |
-| Profile und Materialien | Alle 64 instantiierbaren Drucker-/Düsenprofile des angehefteten Bambu-Quellstands; 265 Prozess- und 2247 Filamentprofile; natives Einstellungsschema; bis 16 Projektfilamente mit Zuweisung pro Objekt und echter Materialwechsel-Ausgabe | Profilverfügbarkeit ist kein physischer Kompatibilitätsnachweis. Keine Mehrfarbenbemalung, automatische AMS-Profilübernahme oder interaktive Zuordnung mehrerer physischer Extruder/Düsen. Materialslots verwenden zunächst den ersten physischen Extruder. |
-| Slicing | Originaler Bambu-C++-Kern; mehrere Objekte; Stützen; Prozessparameter; Schichthöhenbereiche pro Objekt; Fortschritt/Abbruch; G-Code und Bambu `.gcode.3mf` | 600.000 Dreiecke pro Projekt, Importdateien bis 100 MB. Höhenbereiche werden numerisch eingegeben; adaptive Höhenkurven fehlen. Externe Postprocessing-Programme werden auf iOS nicht ausgeführt. |
-| Vorschau | Tatsächliche G-Code-Bewegungen; Draufsicht und drehbare räumliche Werkzeugwegdarstellung; Schichtregler, Linien-/Filament-/Geschwindigkeitsfarben, Fahrwege, Zeit | Räumliche Linienansicht, keine volumetrischen Extrusionsröhren; bis drei Millionen Segmente |
-| LAN | Open Bamboo Networking: MQTT/TLS, Status, Temperaturen, AMS-Telemetrie; Pause/Fortsetzen/Abbruch; Temperatur-, Lüfter-, Licht- und Geschwindigkeitsbefehle; FTPS-Dateiliste und Upload; Druckstart mit AMS-Zuordnung je Projektfilament | Eine aktive Verbindung, manuelle IP/Seriennummer; Hardwaretests auf den einzelnen Druckern noch erforderlich. Kein Dateilöschen/-download und keine persistente Speicherung des LAN-Zugriffscodes. Gerätefunktionen hängen von Modell und Firmware ab. |
-| Kamera | OBN-LAN-Streams: TLS-MJPEG und RTSPS/H.264; native JPEG-Darstellung und AVSampleBufferDisplayLayer; Start/Stopp, Moduswahl und Beenden beim Hintergrundwechsel | LAN-Liveview muss am Drucker aktiviert sein. Keine Remote-Kamera über TUTK, Aufnahme oder Timelapse-Verwaltung. Automatische Moduswahl kann manuell überschrieben werden. |
-| Cloud | Offizielle Bambu-Webanmeldung (Global/China), Ticket-Rückkanal für Systembrowser, Token-Austausch/-Erneuerung mit OBN, iOS-Schlüsselbund, Kontoprofil, Druckerliste, Cloud-MQTT-Telemetrie, lokale Abmeldung und Server-Abmeldeversuch | Live-Anmeldung mit einem echten Konto und physische Cloud-Drucker stehen als Test aus. Cloud-Druckstart, Remote-Kamera, MakerWorld und Preset-Synchronisation sind nicht integriert. Keine privaten Bambu-Slicer-Schlüssel mitgeliefert. |
-| Kalibrierung | Maßwürfel; Auswahl und Versand der geräteinternen Bett-, Vibrations- und Motorgeräuschkalibrierung | Flow-/Pressure-Advance-Testreihen und modellabhängige weitere Kalibrierungen fehlen; Gerätekalibrierung wurde nur gegen den lokalen Protokolltest geprüft |
-| Android | Gemeinsames Dart-Domänenmodell, Flutter-UI und JSON-/Slicing-C-ABI | NDK-Builds, Android-GPU-/Kamera-/Anmeldeansicht, sichere Speicherung und Android-Gerätevalidierung fehlen noch |
+| Arbeitsfläche | Desktop-orientierte Tabs Vorbereiten, Vorschau, Gerät, Projekt und Kalibrierung; mehrere Platten/Objekte; Undo/Redo; Plattenmenü per langem Drücken; automatische Anordnung und Ausrichtung; Objektbeschriftungen | Keine vollständige Desktop-Funktionsgleichheit |
+| Touch und Apple Pencil | Gedrückthalten und Verschieben; direkte Griffe zum Verschieben, Drehen und Skalieren, auch für Mehrfachauswahl; Kopieren/Einfügen, Zentrieren, Einpassen, Ausrichten und Verteilen | Eingabepfade automatisiert und im Simulator geprüft; physischer Pencil-Test ausstehend |
+| Modellbearbeitung | Grundkörper und extrudierter Text; boolesche Vereinigung, Differenz und Schnittmenge; Vereinfachen; Aufteilen; adaptive Schichthöhen | Text auf gekrümmten Flächen, manuelles Malen der Höhenkurve und weitere Desktop-Werkzeuge fehlen |
+| Bemalung und Volumen | Filament-, Stützen-, Naht- und Fuzzy-Skin-Bemalung; editierbare Bauteile, Negativvolumen, Parameter-Modifikatoren und Stützverstärker/-blocker | Bemalung auf vorhandenen Dreiecken; kein Smart Fill oder adaptive Pinselunterteilung |
+| Schneiden und Verbinder | Interaktive, neigbare Schnittebene; Touch-/Pencil-Griffe; bis zu 16 positionierbare Steckstifte mit Passlöchern; eine verschiebbare und drehbare Schwalbenschwanzführung; numerisches Passungsspiel | Nur Hauptobjekte ohne Zusatzvolumen; Schnitt setzt Bemalung und Höhenkurve zurück, Undo ist möglich; gedruckte Passungen noch nicht geprüft |
+| Dateien und Projekte | STL-Import/-Export; native Leser für 3MF, STEP, OBJ, AMF und SVG; iPad-3MF mit Platten, Transformationen, Profilen, Filamenten, Bemalung, Zusatzvolumen und Einstellungen | STEP/OBJ/AMF brauchen weitere Testdateien. Desktop-3MF-Import übernimmt nicht alle Profile, Bemalungen, Modifikatoren und Assets. iPad-Plattenzuordnung ist eine eigene 3MF-Erweiterung |
+| Profile und Slicing | 64 Drucker-/Düsenprofile, 265 Prozess- und 2247 Filamentprofile aus dem angehefteten Upstream; bis 16 Projektfilamente; eigene lokale Profile; natives Slicing aller Platten; G-Code und Bambu `.gcode.3mf` | Profilverfügbarkeit ist kein physischer Kompatibilitätsnachweis. Keine automatische AMS-Profilübernahme oder vollständige Mehrdüsen-Zuordnung |
+| Vorschau | Tatsächliche G-Code-Bewegungen; drehbare 3D-Ansicht und Draufsicht; **zwei Schichtgriffe** für den inklusiven Bereich zwischen unterer und oberer Grenze; Farben nach Linientyp, Filament oder Geschwindigkeit; Fahrwege | Linienansicht statt volumetrischer Extrusionsröhren; weitere Desktop-Filter, Pausen-/Farbwechselbearbeitung und detaillierte Kosten fehlen |
+| LAN und AMS | Open Bamboo Networking mit MQTT/TLS, Status, Temperaturen, Lüftern, Licht, Geschwindigkeit, Pause/Fortsetzen/Abbruch; FTPS-Upload und Druckstart; AMS-Zuordnung, Laden/Entladen, RFID und Spulenoptionen | Gegen lokale Testserver geprüft; reale Drucker-/Firmwaretests stehen aus. Eine aktive Verbindung, manuelle IP/Seriennummer; keine Dateiverwaltung mit Download/Löschen |
+| AMS-Trocknung | Steuerung für erkannte AMS 2 Pro und AMS HT; Temperatur, Feuchte, Restzeit und Sperrgründe; Start/Stopp unter Berücksichtigung der Firmware-Telemetrie | Offline geprüft, kein realer Heiztest. Kein Trocknungsstart während eines Drucks, keine Rack-/Mehrzonentrockner oder feuchtegesteuerten Programme |
+| Kamera | LAN-MJPEG und RTSPS/H.264; Vollbild und Empfangsdiagnose; Aufnahme und Zeitraffer am Drucker schalten | Lokale Teststreams geprüft; physische Kameras/Firmware noch zu prüfen. Keine Cloud-Livekamera, lokale iPad-Aufzeichnung oder Medienverwaltung |
+| Cloud | Webanmeldung Global/China, Token-Erneuerung, iOS-Schlüsselbund, Kontogeräte, Telemetrie und Druckverlauf; vorbereiteter Upload-/Druckstartcode | **Cloud-Druck derzeit nicht nutzbar:** offiziell akzeptierte mobile Druckidentität/API fehlt. Reale Konto-/Cloudtests stehen aus; keine MakerWorld- oder Preset-Synchronisation |
+| Kalibrierung | Maßwürfel; Befehle für geräteinterne Bett-, Vibrations- und Geräuschkalibrierung | Befehle offline geprüft; Flow-/Pressure-Advance-Testreihen und weitere modellabhängige Assistenten fehlen |
+| Android | Wiederverwendbare Flutter-UI, Dart-Domäne und native C-ABI | NDK-Build, GPU-/Kamera-/Login-Adapter, Keystore und Android-Gerätetests noch nicht implementiert |
 
-Die gewünschten P1S, P2S, X1 Carbon, H2D, H3C, A1 und A1 mini sind im Profilkatalog enthalten. Auch weitere im Upstream vorhandene Modelle sind sichtbar. Das Modellangebot folgt dem angehefteten Repository und ist keine Zusicherung über Verfügbarkeit oder Firmware dieser Geräte.
+Die angefragten **P1S, P2S, X1 Carbon, H2D, H3C, A1 und A1 mini** sind im Profilkatalog enthalten. Ziel ist eine breite Unterstützung der Bambu-Lab-Drucker; eine erfolgreiche Prüfung auf allen Modellen wird damit nicht behauptet. Gerätefunktionen hängen zusätzlich von Modell, Firmware und LAN-/Entwicklereinstellungen ab.
 
-## Direkte Druckerkommunikation
+Aktuelle Schutzgrenzen: 600.000 Dreiecke pro Projekt, Importdateien bis 100 MB, boolesche Operationen bis 300.000 Eingabedreiecke und bis zu drei Millionen Vorschausegmente. Externe Desktop-Postprocessing-Programme werden auf iPadOS nicht ausgeführt.
 
-Verwendet wird [Open Bamboo Networking](https://github.com/ClusterM/open-bamboo-networking), v2.4.1, Commit `7292dc23c492fabc2874ce614690595ef430d779`. Die Netzwerk- und Kamerakomponenten werden statisch in die iPad-App eingebaut. MQTT, FTPS, TLS-Prüfung, Cloud-Authentifizierung, Cloud-Sitzung, MJPEG/RTSPS, SSDP-Parser und die Erzeugung des Druckbefehls stammen aus diesem Projekt. HTTPS verwendet einen Apple-Transport für den ursprünglichen OBN-HTTP-Vertrag.
+Details: [Funktionsabgleich und Prüfprotokoll](docs/desktop-parity.md) · [Bedienung und Arbeitsabläufe](docs/bedienung.md).
 
-Im Gerätebereich IP-Adresse, Seriennummer und LAN-Zugriffscode eingeben. Der Drucker muss erreichbar und entsprechend seiner Firmware für LAN-/Entwicklerbetrieb eingerichtet sein. Aktuelle Firmware benötigt für unsignierte LAN-Druckbefehle laut OBN den Entwicklermodus. Die App verwendet keine privaten Bambu-Slicer-Zertifikate. Das mitgelieferte **öffentliche** `printer.cer` prüft die Gegenstelle gegen die Bambu-Drucker-CA und die angegebene Seriennummer; TLS-Prüfung wird nicht abgeschaltet.
+## Cloud-Druck und Bambu-Lab-Anfrage
 
-„Nur übertragen“ speichert die geslicte Datei. „Platte drucken“ zeigt vor dem Senden Modell, Prozess, Material und die Filamentquelle. Die App unterscheidet einen gesendeten Auftrag von der Druckerrückmeldung. Der Zugriffscode bleibt nur im Arbeitsspeicher. Beim Wechsel in den Hintergrund wird die Verbindung getrennt und eine laufende Übertragung abgebrochen; ein bereits gestarteter Druck läuft am Drucker weiter. Nach der Rückkehr erneut verbinden.
+Cloud-Anmeldung und ein Cloud-Druckauftrag sind technisch unterschiedliche Vorgänge. Ein Kontotoken allein reicht für den derzeit implementierten signierten Druckstart nicht aus. Der Code kann Slicer-Zertifikat, privaten Schlüssel und Sperrliste prüfen, enthält aber **keine produktiven privaten Slicer-Schlüssel** und liefert keine offiziell freigegebene mobile Cloud-Druckidentität mit.
 
-Die passive SSDP-Suche ist auf der nativen Schnittstelle vorbereitet; die Oberfläche verwendet zunächst die manuelle Adresse, weil iOS-Multicast-Berechtigungen zusätzlich zu prüfen sind. Dateimanagement über Port 6000 und automatisches AMS-Profil-Matching sind noch nicht integriert.
+Eine Partneranfrage für eine offizielle Cloud-Schnittstelle für die kostenlose iPad-App und die geplante Android-Version wurde an Bambu Lab gestellt; die Antwort steht aus. Bis zur Klärung wird Cloud-Druck nicht als verfügbare Funktion beworben. Lokale Modellbearbeitung, Slicing und die LAN-Implementierung benötigen diese Cloud-Identität nicht.
 
-## Kamera und Anmeldung
+## Technischer Aufbau
 
-„Livebild starten“ im verbundenen Gerätebereich startet die Druckerkamera direkt im LAN. Automatisch wird für P1/A1 MJPEG und für X1/X2/P2/P3/H2/H3 RTSPS gewählt; der Modus ist umschaltbar. TLS prüft die Drucker-CA und Seriennummer. H.264 wird nativ dargestellt; die App benötigt keine Berechtigung für die eigene iPad-Kamera. Verbindungsabbruch und Hintergrundwechsel schließen den Stream.
+- `app/lib`: Flutter-Oberfläche, gemeinsame Dart-Domäne, Projektzustand, Werkzeuglogik und Gerätebedienung.
+- `app/ios/Runner`: UIKit-/Metal-Viewport, Transformations-/Schnittgriffe, Dateiaustausch, Kameraanzeige, Anmeldung und Schlüsselbund.
+- `Core`: C-ABI/JSON-Brücke zum originalen C++-Slicer, Modellbearbeitung und Projektformat; CoreText für Textkonturen.
+- `Core/Networking`: statisch eingebundene OBN-Netzwerk- und Kamerafunktionen, Apple-HTTPS-Transport und mobile Adapter.
+- `scripts`: reproduzierbare Quellcodeanpassungen, Profilaufbereitung, native Builds und Paketierung.
+- `Vendor/BambuStudio`: unverändertes Git-Submodul, Commit `cf1945fdbcd4b12545b6c32d6d1bc220a032834e` (02.09.02.62).
+- `Vendor/OpenBambooNetworking`: unverändertes Git-Submodul, Commit `7292dc23c492fabc2874ce614690595ef430d779` (v2.4.1).
 
-„Bei Bambu Lab anmelden“ öffnet die offizielle Anmeldeseite in einer eigenen Webansicht ohne dauerhafte Web-Cookies. Passwort und Zwei-Faktor-Anmeldung bleiben in dieser Seite. Native Nachrichten werden nur aus dem HTTPS-Hauptframe einer Bambu-Domain akzeptiert. Der Systembrowser-Rückkanal ist auf `127.0.0.1` mit zufälligem Pfad begrenzt und endet nach fünf Minuten. Ein bestätigtes Kontoprofil ist Voraussetzung für das Speichern der Sitzung. Access-/Refresh-Token liegen im iOS-Schlüsselbund (`WhenUnlockedThisDeviceOnly`), nicht in Projekteinstellungen. Die App verbindet sich nach einem Neustart erst über „Drucker laden“ wieder mit der Cloud. Bei Hintergrundwechsel wird Cloud-MQTT getrennt.
+Die Apple-Anpassungen werden in `Build/engine-source` bzw. `Build/network-source` erzeugt; die Upstream-Submodule bleiben unverändert. Native Projekt-/Slicingoperationen sind serialisiert. Netzwerk und Kamera haben getrennte Zustände. Android soll dieselbe Domäne und Slicer-Brücke mit eigenen Plattformadaptern verwenden.
 
-**Cloud-Anmeldung ist nicht gleich Cloud-Druckfreigabe.** OBN benötigt für signierte Druckbefehle und entfernte TUTK-Verbindungen zusätzliche private Slicer-Zugangsdaten; siehe [OBN: Cloud-Modus](https://github.com/ClusterM/open-bamboo-networking#option-b-cloud-mode-without-developer-mode). Diese App liefert keine solchen Zugangsdaten mit und hat deren Import sowie Cloud-Druck/Remote-Kamera noch nicht integriert. Die Kontodruckerliste kann den LAN-Zugriffscode in das lokale Verbindungsformular übernehmen; IP-Adresse und Modell bleiben zu prüfen. Druckdateien werden derzeit ausschließlich über LAN übertragen.
+## Selbst bauen
 
-## Architektur und Quellen
-
-- `app/lib/domain`: Geometrie, Szene, Drucker-/Presetkatalog und Werkzeugwege; gemeinsamer Dart-Code.
-- `app/lib/features/studio`: Desktop-orientierte Flutter-Arbeitsfläche und Projektsteuerung.
-- `app/lib/features/device`: Geräteoberfläche und Verbindungszustand.
-- `app/lib/services`: asynchrone Dart-FFI-Aufrufe; rechenintensive Arbeit außerhalb des UI-Isolates.
-- `app/lib/platform`, `app/ios/Runner/MetalViewport.swift`: austauschbare GPU-Ansicht; derzeit Metal.
-- `Core/BambuBridge.cpp`: Slicing und Bambu-Druckpakete.
-- `Core/WorkspaceBridge.cpp`: Einstellungsschema, Import, 3MF und G-Code-Vorschau.
-- `Core/Networking`: C-ABI für Open Bamboo Networking; Ereignisse werden thread-sicher gesammelt und von Dart abgefragt.
-- `app/ios/Runner/CameraViewport.swift`: MJPEG- und H.264-Anzeige mit kontrolliertem Stream-Lebenszyklus.
-- `app/ios/Runner/MobileServices.swift`: Web-Anmeldung und iOS-Schlüsselbund.
-- `Core/TextGeometry.mm`: CoreText-Konturen für native SVG-Extrusion.
-- `Vendor/BambuStudio`: unverändertes Submodul, Commit `cf1945fdbcd4b12545b6c32d6d1bc220a032834e`, Version 02.09.02.62.
-- `Vendor/OpenBambooNetworking`: unverändertes Submodul; Anpassungen werden nachvollziehbar in `Build/network-source` erzeugt.
-
-Das Slicer-Build erzeugt seine Apple-Anpassungen in `Build/engine-source`. Die iOS-Brücke initialisiert Konfigurationswerte über ihre Definitionen und nutzt eine TBB-Arena mit vier Threads passend zur globalen Grenze. Ein Mutex serialisiert Slicing und native Projektoperationen. Die Netzwerkkomponenten haben getrennte Zustände und blockieren den Slicer nicht. Das Netzwerk-Build erzeugt zusätzlich einen Abbruch-Einstieg für blockierte Kameraleseoperationen und entfernt Kamera-URL-Logging mit Zugangsdaten. Die Desktop-Logweiterleitung zwischen getrennten Bibliotheken wird im statischen iOS-Build deaktiviert, um einen rekursiven TLS-Mutex zu vermeiden. Filamentvektoren und native Extruder-/Volumen-Zuordnungen werden gemeinsam an die Materialanzahl angepasst.
-
-## Bauen
-
-Voraussetzungen: macOS, eingerichtetes Xcode, Flutter/Dart, Python 3, Git, Perl und ein C++-Buildsystem. Der erste native Build benötigt mehrere GB und deutlich länger als ein Flutter-Build. Die Abhängigkeiten werden an festgelegten Versionsständen gebaut. Netzwerk: OpenSSL 3.5.10, Mosquitto 2.1.2 und cJSON 1.7.18.
-
-Vom Projektverzeichnis:
+Voraussetzungen: macOS, eingerichtetes Xcode mit iOS-Simulator, Flutter mit Dart SDK **3.12.2 oder neuer**, Python 3, Git, Perl und Ruby/Gem. Der erste native Build benötigt mehrere GB Speicher und dauert deutlich länger als ein reiner Flutter-Build. CMake, Ninja und native Abhängigkeiten sind in den Buildskripten versioniert.
 
 ```sh
-git submodule update --init --recursive
+git clone --recurse-submodules https://github.com/SvenCarstensen/BambuStudio-for-iPad.git
+cd BambuStudio-for-iPad
 python3 -m venv .tools
 .tools/bin/pip install cmake==4.5.1 ninja==1.13.2
 GEM_HOME="$PWD/.tools/gems" GEM_PATH="$PWD/.tools/gems" gem install xcodeproj --no-document
@@ -92,28 +89,29 @@ flutter build ios --release --no-codesign
 open ios/Runner.xcworkspace
 ```
 
-In Xcode ein eigenes Signing-Team und gegebenenfalls eine eigene Bundle-ID auswählen. Ein unsigniertes Build kann nicht unmittelbar auf ein echtes iPad installiert werden. Es wurde nichts im App Store oder bei TestFlight veröffentlicht.
+In Xcode eigenes Signing-Team und gegebenenfalls eigene Bundle-ID wählen. Ein unsignierter Build ist nicht unmittelbar auf einem echten iPad installierbar. TestFlight benötigt zusätzlich Apple-Signing, App-Store-Connect-Konfiguration und einen freigegebenen Testbuild; diese Schritte sind nicht durch das GitHub-Repository erledigt.
 
-Änderungen in `Core/` benötigen einen erneuten CMake-Build und `package_engine.py`; Änderungen an den Portierungs-Skripten zusätzlich deren Ausführung. Flutter-Befehle, die SwiftPM-Dateien erzeugen, nacheinander ausführen.
+Nach Änderungen an `Core/` native Bibliotheken erneut bauen und paketieren. Flutter-/Xcode-Builds, die dieselben SwiftPM-Dateien erzeugen, nacheinander ausführen.
 
-## Prüfungen
+## Validierung
+
+Am 4. Dezember 2026 für den aktuellen Vorschau-/Schichtbereichsstand erfolgreich: **`flutter analyze` ohne Befund, 75 Unit-/Widgettests, Simulator-Debug-Build**. Die fünf gezielten Vorschautests prüfen Touch/Stylus, Drehen/Zoom und die tatsächlich gezeichneten Schichten bei beiden Griffen, einschließlich einer einzelnen Schicht. Manuell wurde im 13-Zoll-iPad-Simulator der Bereich 29–71 gewählt und anschließend auf das vollständige Modell (1–100) zurückgestellt.
+
+Beim vorausgehenden Verbinderstand am selben Tag bestanden **18 native UIKit-/Metal-Tests und acht Simulator-Integrationstests** sowie native Simulator-/Gerätebuilds und ein unsignierter Geräte-Release-Build. Der Geräte-Release-Build wurde nach den letzten reinen Vorschauänderungen nicht erneut ausgeführt. Weitere Modell-, Netzwerk-, Kamera- und Cloud-Protokolltests sind im Repository vorhanden; ihre zuletzt geprüften Stände stehen im [Prüfprotokoll](docs/desktop-parity.md).
 
 ```sh
 cd app
 flutter analyze
 flutter test
-flutter test integration_test/catalog_test.dart -d <iPad-Simulator-ID>
-flutter test integration_test/network_test.dart integration_test/camera_test.dart -d <iPad-Simulator-ID>
-flutter test integration_test/geometry_test.dart integration_test/material_test.dart -d <iPad-Simulator-ID>
-flutter test integration_test/toolpath_test.dart integration_test/slicing_test.dart -d <iPad-Simulator-ID>
-flutter drive --target=integration_test/package_test.dart --driver=test_driver/integration_driver.dart -d <iPad-Simulator-ID>
-flutter drive --target=integration_test/studio_test.dart --driver=test_driver/integration_driver.dart -d <iPad-Simulator-ID>
+flutter test integration_test/cut_connector_test.dart -d <iPad-Simulator-ID>
+flutter test integration_test/model_editing_test.dart integration_test/cut_plane_test.dart -d <iPad-Simulator-ID>
+xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -destination 'platform=iOS Simulator,id=<iPad-Simulator-ID>' -parallel-testing-enabled NO -only-testing:RunnerTests CODE_SIGNING_ALLOWED=NO
 ```
 
-`catalog_test.dart` slict mit jedem der 64 Drucker-/Düsenprofile und prüft das native Einstellungsschema, einen 3MF-Durchlauf und G-Code-Verarbeitung. `studio_test.dart` prüft mehrere Objekte/Platten, erneutes Öffnen, Slicing, Bambu-Druckpaket, Vorschau und Geräteoberfläche. `network_test.dart` verwendet ausschließlich einen lokalen TLS-Testdrucker: MQTT-Verbindung, Status/AMS, Befehle, FTPS-Dateiliste, bytegenauer Upload und Druckauftrag; wiederholte Uploads erhalten eigene Dateinamen, ein falscher Zertifikatsname muss scheitern. Die Werkzeugwegtests prüfen Kreisbögen mit anschließender Gerade und G-Code mit Desktop-Kennung; weitere Slicingtests prüfen Abbruch und Fehlerfälle. Diese Tests senden nichts an echte Drucker. `camera_test.dart` prüft echte TLS-MJPEG- und RTSPS/H.264-Verbindungen gegen lokale Teststreams, falsche Zertifikatsnamen sowie die native JPEG-/Videodekodierung und das Stoppen der Ansicht. `geometry_test.dart` prüft Volumina und Textkonturen. `material_test.dart` prüft tatsächliche Materialwechsel, Druckpakete und variable Schichtabstände einschließlich 3MF-Durchlauf. Cloud-Unit-Tests prüfen die offiziellen Nachrichtenformen, den zufälligen lokalen Rückkanal, Verifikation vor Speicherung, Token-Erneuerung und lokale Abmeldung bei Serverfehlern. `cloud_ui_test.dart` prüft zusätzlich einen nativen Schlüsselbund-Durchlauf, ohne vorhandene Kontodaten zu überschreiben.
+Die automatisierten Netzwerkprüfungen verwenden lokale Testserver bzw. simulierte Telemetrie. Sie melden sich nicht mit einem echten Bambu-Konto an und lösen keine physischen Drucke oder Heizvorgänge aus. Das ausdrücklich als Testfixture gekennzeichnete Schlüsselpaar in `app/integration_test/network_fixture.dart` gehört nur zu diesem lokalen Testdrucker und wird von der produktiven App nicht als Vertrauensanker verwendet.
 
-Der Driver speichert Screenshots, G-Code und Druckpakete unter `Artifacts/`. `python3 scripts/verify_print_packages.py` prüft ZIP-Integrität, Metadaten und G-Code-MD5 der sieben gewünschten Druckermodelle. Für native Screenshots einschließlich Metal kann `scripts/capture_simulator.py` einen mit `--dart-define=CAPTURE_NATIVE=true` gestarteten Studio-Test begleiten. Die Unit-/Widgettests decken STL, Transformationen, Spiegelung, Undo/Redo, Anordnung sowie fünf Fenstergrößen ab. Die offizielle Anmeldeseite wurde separat ohne Zugangsdaten geöffnet und visuell geprüft (`cloud_ui_test.dart`, nur mit `--dart-define=LIVE_LOGIN_PAGE=true`). Tests mit einem echten Bambu-Konto, auf realer iPad-Hardware und physische Probedrucke mit den jeweiligen Modellen/Firmwareständen stehen aus.
+## Lizenzen und Herkunft
 
-## Lizenzen
+Die Ergänzungen stehen wie [Bambu Studio](https://github.com/bambulab/BambuStudio) und [Open Bamboo Networking](https://github.com/ClusterM/open-bamboo-networking) unter **AGPL-3.0**; siehe [LICENSE](LICENSE). Abhängigkeiten behalten ihre jeweiligen Lizenzen. Die Texte befinden sich in `app/assets/licenses`, in den Upstream-Quellen und im Lizenzdialog der App. `app/assets/profiles/sources.json` dokumentiert die Profilherkunft.
 
-Die Ergänzungen stehen wie Bambu Studio und Open Bamboo Networking unter AGPL-3.0; siehe `LICENSE`. Abhängigkeiten behalten ihre jeweiligen Lizenzen. Die Originaltexte befinden sich unter `app/assets/licenses` und im Lizenzdialog der App. `prepare_network_assets.py` übernimmt die Netzwerk-Lizenztexte und das öffentliche Druckerzertifikat aus den angehefteten Quellen. Flutter ergänzt die Texte seiner Pakete. `app/assets/profiles/sources.json` dokumentiert die Maschinenprofile.
+Bambu Lab und Bambu Studio sind Bezeichnungen ihrer jeweiligen Rechteinhaber. Der Projektname bezeichnet diesen unabhängigen Port und keine offizielle Zugehörigkeit.

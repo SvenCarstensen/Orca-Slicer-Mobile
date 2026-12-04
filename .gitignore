@@ -6,3 +6,14 @@ Artifacts/
 xcuserdata/
 __pycache__/
 *.pyc
+
+# Local signing identities and cloud credentials; never publish private keys.
+slicer_key.pem
+slicer_cert.pem
+slicer_crl.pem
+*.p12
+*.pfx
+*.mobileprovision
+.env
+.env.*
+!.env.example

@@ -349,10 +349,62 @@ class _SettingsPanelState extends State<SettingsPanel> {
             ),
           ),
           const Icon(Icons.expand_more, size: 17),
+          IconButton(
+            tooltip: filament
+                ? 'Filamentprofil speichern'
+                : 'Prozessprofil speichern',
+            icon: const Icon(Icons.save_outlined, size: 18),
+            onPressed: c.busy ? null : () => _savePreset(filament, slot),
+          ),
         ],
       ),
     ),
   );
+  Future<void> _savePreset(bool filament, int slot) async {
+    final controller = TextEditingController(
+      text:
+          '${filament ? c.filamentNames[slot] : c.processName} · Eigenes Profil',
+    );
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          filament ? 'Filamentprofil speichern' : 'Prozessprofil speichern',
+        ),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 80,
+            decoration: const InputDecoration(
+              labelText: 'Name',
+              helperText:
+                  'Gleicher Name ersetzt das eigene Profil für diesen Drucker.',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    final name = controller.text;
+    // Let the closing route release its focused field before disposing it.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    controller.dispose();
+    if (apply == true && mounted) {
+      await c.saveUserPreset(name, filament: filament, slot: slot);
+    }
+  }
+
   Future<void> _selectPreset(
     List<Map<String, dynamic>> entries,
     bool filament, {
@@ -389,6 +441,48 @@ class _SettingsPanelState extends State<SettingsPanel> {
                         .map(
                           (e) => ListTile(
                             title: Text(e['name'] as String),
+                            subtitle: e['user'] == true
+                                ? const Text('Eigenes Profil · auf diesem iPad')
+                                : null,
+                            trailing: e['user'] == true
+                                ? IconButton(
+                                    tooltip: 'Eigenes Profil löschen',
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () async {
+                                      final remove = await showDialog<bool>(
+                                        context: ctx,
+                                        builder: (dialog) => AlertDialog(
+                                          title: const Text(
+                                            'Benutzerprofil löschen?',
+                                          ),
+                                          content: Text(e['name'] as String),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(dialog),
+                                              child: const Text('Abbrechen'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(dialog, true),
+                                              child: const Text('Löschen'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (remove != true) return;
+                                      await c.deleteUserPreset(
+                                        e['id'] as String,
+                                      );
+                                      if (ctx.mounted &&
+                                          !c.userPresets.any(
+                                            (p) => p['id'] == e['id'],
+                                          )) {
+                                        set(() => entries.remove(e));
+                                      }
+                                    },
+                                  )
+                                : null,
                             onTap: () => Navigator.pop(ctx, e),
                           ),
                         )

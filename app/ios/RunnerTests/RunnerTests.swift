@@ -1,12 +1,559 @@
 import Flutter
-import UIKit
+import MetalKit
 import XCTest
+@testable import Bambu_Studio_for_iPad
 
-class RunnerTests: XCTestCase {
-
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+/// Native viewport tests exercise real Metal buffers and platform-channel
+/// messages. Gesture phases are supplied directly, without synthetic OS input.
+@MainActor
+final class RunnerTests: XCTestCase {
+  private func scene() -> [String: Any] {
+    let vertices: [Float] = [-10,-10,10, 10,-10,10, 10,10,10,
+                            -10,-10,10, 10,10,10, -10,10,10]
+    return ["vertices": FlutterStandardTypedData(float32: vertices.withUnsafeBytes { Data($0) }),
+            "objects": [["id": "part", "name": "Deckel.stl", "start": 0, "count": 6,
+                         "pivot": [0.0,0.0,10.0], "rotation": [0.0,0.0,0.0]]],
+            "revision": 17, "movementEnabled": true, "scale": 1, "rotation": 0]
   }
 
+  private func viewport(_ messenger: ViewportMessenger) throws -> (MetalViewport, PlateRenderer) {
+    let viewport = MetalViewport(frame: CGRect(x: 0, y: 0, width: 1000, height: 1000),
+                                 id: 1, args: scene(), messenger: messenger)
+    let renderer = try XCTUnwrap((viewport.view() as? MTKView)?.delegate as? PlateRenderer)
+    // Orthographic top view: 200 mm across, near Y=50 and far Y=-50.
+    renderer.lastProjection = simd_float4x4(columns: (
+      SIMD4(0.01,0,0,0), SIMD4(0,0,-0.01,0), SIMD4(0,-0.01,0,0), SIMD4(0,0,0.5,1)))
+    return (viewport, renderer)
+  }
+
+  private func send(_ viewport: MetalViewport, _ press: ViewportPress,
+                    _ phase: UIGestureRecognizer.State, _ point: CGPoint) {
+    press.phase = phase; press.point = point
+    viewport.perform(NSSelectorFromString("moveObject:"), with: press)
+  }
+
+  private func cut(_ renderer: PlateRenderer, tool: String = "move") throws -> GizmoLayout {
+    renderer.cutPlane.configure(["id":"part","revision":17,"version":1,
+      "origin":[0.0,0.0,10.0],"normal":[0.0,0.0,1.0],"radius":25.0,"tool":tool,"enabled":true])
+    return try XCTUnwrap(renderer.cutPlaneLayout(size:CGSize(width:1000,height:1000))?.grips)
+  }
+  private func sendCut(_ viewport: MetalViewport, _ press: ViewportPress,
+                       _ phase: UIGestureRecognizer.State, _ point: CGPoint) {
+    press.phase = phase; press.point = point
+    viewport.perform(NSSelectorFromString("adjustCutPlane:"),with:press)
+  }
+  private func connectors(_ renderer: PlateRenderer, kind: String = "dowel",
+                          normal: [Double] = [0,0,1]) throws -> ConnectorDrawing {
+    renderer.cutPlane.configure(["id":"part","revision":17,"version":3,
+      "origin":[0.0,0.0,10.0],"normal":normal,"radius":25.0,"tool":"connector","enabled":true,
+      "selectedConnector":0,"connectors":["connectorType":kind,"connectorPositions":[[-8.0,2.0],[9.0,-3.0]],
+        "dovetailX":2.0,"dovetailY":-3.0,"dovetailDirection":0.0]])
+    return try XCTUnwrap(renderer.cutPlaneLayout(size:CGSize(width:1000,height:1000))?.connectors)
+  }
+  func testPinDragOnTiltedPlaneSelectsOnlyThatPinAndCommitsOnce() throws {
+    let messenger=ViewportMessenger(),press=ViewportPress()
+    let (viewport,renderer)=try viewport(messenger)
+    let d=try connectors(renderer,normal:[0.3,0.2,1])
+    let h=try XCTUnwrap(d.handles.first {$0.kind == .center && $0.index == 1})
+    XCTAssertEqual(d.hit(CGPoint(x:h.point.x+18,y:h.point.y))?.index,1)
+    let buffer=renderer.meshBuffer,(u,v)=cutBasis(d.plane.normal)
+    let end=try XCTUnwrap(d.projection.project(d.plane.origin+u*11+v*0))
+    sendCut(viewport,press,.began,h.point);sendCut(viewport,press,.changed,end)
+    let preview=try XCTUnwrap(renderer.cutPlaneLayout(size:CGSize(width:1000,height:1000))?.connectors)
+    XCTAssertEqual(preview.positions[0],SIMD2(-8,2))
+    XCTAssertEqual(preview.positions[1].x,11,accuracy:0.001)
+    XCTAssertEqual(preview.positions[1].y,0,accuracy:0.001)
+    XCTAssertEqual(preview.selected,1)
+    XCTAssertTrue(renderer.meshBuffer === buffer)
+    XCTAssertNil(renderer.move);XCTAssertNil(renderer.gizmo.drag);XCTAssertNil(renderer.cutPlane.grips.drag)
+    XCTAssertTrue(messenger.calls.isEmpty)
+    sendCut(viewport,press,.ended,end);sendCut(viewport,press,.ended,end)
+    XCTAssertEqual(messenger.calls.count,1);XCTAssertEqual(messenger.calls.first?.method,"cutConnectorChanged")
+    let args=try XCTUnwrap(messenger.calls.first?.arguments as? [String:Any])
+    XCTAssertEqual(args["index"] as? Int,1);XCTAssertEqual(args["version"] as? Int,3);XCTAssertEqual(args["revision"] as? Int,17)
+    let uv=try XCTUnwrap(args["position"] as? [Double])
+    XCTAssertEqual(uv[0],11,accuracy:0.001);XCTAssertEqual(uv[1],0,accuracy:0.001)
+  }
+  func testDovetailRotationPreservesPositionAndUsesPlaneAngle() throws {
+    let messenger=ViewportMessenger(),press=ViewportPress()
+    let (viewport,renderer)=try viewport(messenger)
+    let d=try connectors(renderer,kind:"dovetail")
+    let h=try XCTUnwrap(d.handles.first {$0.kind == .rotation})
+    XCTAssertEqual(d.hit(h.point)?.kind,.rotation)
+    let (u,v)=cutBasis(d.plane.normal),a=Float.pi/6
+    let center=d.plane.origin+u*2-v*3
+    let end=try XCTUnwrap(d.projection.project(center+(u*cos(a)+v*sin(a))*h.worldLength))
+    sendCut(viewport,press,.began,h.point);sendCut(viewport,press,.changed,end);sendCut(viewport,press,.ended,end)
+    let args=try XCTUnwrap(messenger.calls.first?.arguments as? [String:Any])
+    XCTAssertEqual(args["direction"] as? Double ?? 0,30,accuracy:0.001)
+    let uv=try XCTUnwrap(args["position"] as? [Double])
+    XCTAssertEqual(uv,[2,-3]);XCTAssertEqual(args["kind"] as? String,"dovetail")
+  }
+  func testEdgeOnConnectorAxisAndCancellationKeepDraftSafe() throws {
+    let messenger=ViewportMessenger(),press=ViewportPress()
+    let (viewport,renderer)=try viewport(messenger)
+    let d=try connectors(renderer,normal:[1,0,0])
+    let h=try XCTUnwrap(d.handles.first {$0.kind == .u})
+    XCTAssertTrue(h.fallback)
+    let end=CGPoint(x:h.point.x+(h.point.x-h.anchor.x)/2,y:h.point.y+(h.point.y-h.anchor.y)/2)
+    sendCut(viewport,press,.began,h.point);sendCut(viewport,press,.changed,end)
+    let drag=try XCTUnwrap(renderer.cutPlane.connectors.drag)
+    XCTAssertEqual(drag.position.x,-8+h.worldLength/2,accuracy:0.001)
+    XCTAssertEqual(drag.position.y,2,accuracy:0.001)
+    NotificationCenter.default.post(name:UIApplication.willResignActiveNotification,object:nil)
+    sendCut(viewport,press,.ended,end)
+    XCTAssertNil(renderer.cutPlane.connectors.drag);XCTAssertTrue(messenger.calls.isEmpty)
+    sendCut(viewport,press,.began,h.point);sendCut(viewport,press,.changed,end)
+    messenger.deliver("setSelection",["selected":"other","selectedIds":["other"]])
+    sendCut(viewport,press,.ended,end)
+    XCTAssertNil(renderer.cutPlane.state);XCTAssertTrue(messenger.calls.isEmpty)
+    let reset=try connectors(renderer),center=try XCTUnwrap(reset.handles.first {$0.kind == .center})
+    messenger.acceptMove=false
+    sendCut(viewport,press,.began,center.point)
+    sendCut(viewport,press,.ended,CGPoint(x:center.point.x+25,y:center.point.y))
+    XCTAssertNil(renderer.cutPlane.connectors.drag)
+    XCTAssertEqual(renderer.cutPlane.connectors.positions[0],SIMD2(-8,2))
+    renderer.update(scene(),replaceMesh:true);XCTAssertNil(renderer.cutPlane.state)
+  }
+  func testCutPlaneTranslationLeavesModelUntouchedAndCommitsOnlyOnce() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    let layout = try cut(renderer), h = try XCTUnwrap(layout.handles.first { $0.axis == 0 })
+    let buffer = renderer.meshBuffer
+    XCTAssertEqual(layout.hit(CGPoint(x:h.tip.x+18,y:h.tip.y))?.axis,0)
+    sendCut(viewport,press,.began,h.tip)
+    let end = CGPoint(x:h.tip.x+50,y:h.tip.y)
+    sendCut(viewport,press,.changed,end)
+    XCTAssertEqual(renderer.cutPlane.preview!.origin.x,10,accuracy:0.001)
+    XCTAssertTrue(renderer.meshBuffer === buffer)
+    XCTAssertNil(renderer.gizmo.drag); XCTAssertNil(renderer.move)
+    XCTAssertTrue(messenger.calls.isEmpty)
+    sendCut(viewport,press,.ended,end);sendCut(viewport,press,.ended,end)
+    let calls = messenger.calls.filter { $0.method == "cutPlaneChanged" }
+    XCTAssertEqual(calls.count,1)
+    let args = try XCTUnwrap(calls.first?.arguments as? [String:Any])
+    XCTAssertEqual(args["version"] as? Int,1); XCTAssertEqual(args["revision"] as? Int,17)
+    let origin = try XCTUnwrap(args["origin"] as? [Double])
+    XCTAssertEqual(origin[0],10,accuracy:0.001); XCTAssertEqual(origin[2],10,accuracy:0.001)
+    XCTAssertNil(renderer.gizmoLayout(size:CGSize(width:1000,height:1000)))
+  }
+  func testCutPlaneTiltAndCameraParallelTranslationStayUsable() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    var layout = try cut(renderer)
+    let z = try XCTUnwrap(layout.handles.first { $0.axis == 2 })
+    XCTAssertTrue(z.fallback)
+    sendCut(viewport,press,.began,z.tip)
+    let direction = renderer.cutPlane.grips.drag!.screenAxis
+    sendCut(viewport,press,.changed,CGPoint(x:z.tip.x+CGFloat(direction.x*48),y:z.tip.y+CGFloat(direction.y*48)))
+    XCTAssertGreaterThan(renderer.cutPlane.preview!.origin.y,10.1)
+    sendCut(viewport,press,.cancelled,z.tip)
+    layout = try cut(renderer,tool:"rotate")
+    XCTAssertEqual(layout.handles.map { $0.axis },[0,1])
+    let h = try XCTUnwrap(layout.handles.first { $0.axis == 0 })
+    sendCut(viewport,press,.began,h.tip)
+    let d = try XCTUnwrap(renderer.cutPlane.grips.drag)
+    XCTAssertNil(d.lastAngle) // Edge-on ring deliberately uses its tangent.
+    let end = CGPoint(x:h.tip.x+CGFloat(d.tangent.x * 88 * .pi / 4),y:h.tip.y+CGFloat(d.tangent.y * 88 * .pi / 4))
+    sendCut(viewport,press,.changed,end)
+    let plane = try XCTUnwrap(renderer.cutPlane.preview)
+    XCTAssertEqual(plane.origin.y,10.1,accuracy:0.001)
+    XCTAssertEqual(plane.normal.y,sqrt(0.5),accuracy:0.001)
+    XCTAssertEqual(plane.normal.z,sqrt(0.5),accuracy:0.001)
+    sendCut(viewport,press,.ended,end)
+    let args = try XCTUnwrap(messenger.calls.last?.arguments as? [String:Any])
+    let normal = try XCTUnwrap(args["normal"] as? [Double])
+    XCTAssertEqual(normal[1],-sqrt(0.5),accuracy:0.001)
+    XCTAssertEqual(normal[2],sqrt(0.5),accuracy:0.001)
+  }
+  func testCutPlaneCancellationRejectsLateCommitsAndAcceptsPencil() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    let recognizer = try XCTUnwrap(viewport.view().gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer }.first)
+    XCTAssertEqual(recognizer.minimumPressDuration,0)
+    XCTAssertTrue(recognizer.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.direct.rawValue)))
+    XCTAssertTrue(recognizer.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.stylus.rawValue)))
+    let layout = try cut(renderer), h = layout.handles[0], end = CGPoint(x:layout.handles[0].tip.x+40,y:layout.handles[0].tip.y)
+    sendCut(viewport,press,.began,h.tip);sendCut(viewport,press,.changed,end)
+    NotificationCenter.default.post(name:UIApplication.willResignActiveNotification,object:nil)
+    sendCut(viewport,press,.ended,end)
+    XCTAssertNil(renderer.cutPlane.grips.drag);XCTAssertTrue(messenger.calls.isEmpty)
+    sendCut(viewport,press,.began,h.tip);sendCut(viewport,press,.changed,end)
+    messenger.deliver("setSelection",["selected":"other","selectedIds":["other"]])
+    sendCut(viewport,press,.ended,end)
+    XCTAssertNil(renderer.cutPlane.state);XCTAssertTrue(messenger.calls.isEmpty)
+    _ = try cut(renderer);messenger.acceptMove=false
+    sendCut(viewport,press,.began,h.tip);sendCut(viewport,press,.ended,end)
+    XCTAssertNil(renderer.cutPlane.grips.drag)
+    XCTAssertEqual(renderer.cutPlane.preview!.origin.x,0,accuracy:0.001)
+    renderer.update(scene(),replaceMesh:true); XCTAssertNil(renderer.cutPlane.state)
+  }
+
+  func testFacetPaintingCommitsStrokeAndCancellationDoesNotModifyModel() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    messenger.deliver("setPainting",["paintTool":"support","paintValue":1,"brushRadius":2.0])
+    let press = ViewportPress()
+    func stroke(_ phase: UIGestureRecognizer.State, _ point: CGPoint) {
+      press.phase=phase;press.point=point
+      viewport.perform(NSSelectorFromString("paintModel:"),with:press)
+    }
+    let point=CGPoint(x:520,y:480)
+    stroke(.began,point)
+    XCTAssertEqual(renderer.paintStroke?.id,"part")
+    XCTAssertFalse(try XCTUnwrap(renderer.paintStroke).faces.isEmpty)
+    stroke(.changed,CGPoint(x:480,y:520))
+    XCTAssertTrue(messenger.calls.filter{$0.method=="paintFaces"}.isEmpty)
+    stroke(.ended,point)
+    let args=try XCTUnwrap(messenger.calls.first{$0.method=="paintFaces"}?.arguments as? [String:Any])
+    XCTAssertEqual(args["revision"] as? Int,17)
+    XCTAssertEqual(args["tool"] as? String,"support")
+    XCTAssertTrue(try XCTUnwrap(args["faces"] as? [Int]).allSatisfy{(0...1).contains($0)})
+    renderer.update(scene(),replaceMesh:true)
+    XCTAssertNil(renderer.paintStroke)
+    stroke(.began,point);stroke(.cancelled,point)
+    XCTAssertNil(renderer.paintStroke)
+    XCTAssertEqual(messenger.calls.filter{$0.method=="paintFaces"}.count,1)
+    stroke(.began,CGPoint(x:10,y:10));stroke(.ended,CGPoint(x:10,y:10))
+    XCTAssertEqual(messenger.calls.filter{$0.method=="paintFaces"}.count,1)
+    messenger.acceptMove=false
+    stroke(.began,point);stroke(.ended,point)
+    XCTAssertNil(renderer.paintStroke)
+  }
+
+  func testPaintingIgnoresModifiersAndSupportsDirectAndPencilInput() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    messenger.deliver("setPainting",["paintTool":"seam","paintValue":2])
+    let press=try XCTUnwrap(viewport.view().gestureRecognizers?.compactMap{$0 as? UILongPressGestureRecognizer}.first{$0.minimumPressDuration == 0})
+    XCTAssertTrue(press.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.direct.rawValue)))
+    XCTAssertTrue(press.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.stylus.rawValue)))
+    var data=scene();var ranges=data["objects"] as! [[String:Any]]
+    ranges[0]["volumeType"]="modifier";data["objects"]=ranges
+    renderer.update(data,replaceMesh:true)
+    XCTAssertNotNil(renderer.pick(CGPoint(x:500,y:500),size:CGSize(width:1000,height:1000)))
+    XCTAssertNil(renderer.pick(CGPoint(x:500,y:500),size:CGSize(width:1000,height:1000),paintableOnly:true))
+  }
+
+  func testHoldSupportsFingerAndPencilAndCommitsOnlyOnce() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    let recognizers = viewport.view().gestureRecognizers ?? []
+    let hold = try XCTUnwrap(recognizers.compactMap { $0 as? UILongPressGestureRecognizer }.first { $0.minimumPressDuration > 0 })
+    let pan = try XCTUnwrap(recognizers.compactMap { $0 as? UIPanGestureRecognizer }.first)
+    XCTAssertEqual(hold.minimumPressDuration, 0.35)
+    XCTAssertTrue(hold.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.direct.rawValue)))
+    XCTAssertTrue(hold.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.stylus.rawValue)))
+    XCTAssertTrue(viewport.gestureRecognizer(hold, shouldRecognizeSimultaneouslyWith: pan))
+    let buffer = renderer.meshBuffer
+    let press = ViewportPress()
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    XCTAssertEqual(renderer.move?.id, "part")
+    send(viewport, press, .changed, CGPoint(x: 550, y: 525))
+    send(viewport, press, .changed, CGPoint(x: 600, y: 550))
+    XCTAssertEqual(renderer.move!.offset.x, 20, accuracy: 0.001)
+    XCTAssertEqual(renderer.move!.offset.y, 0)
+    XCTAssertEqual(renderer.move!.offset.z, 10, accuracy: 0.001)
+    XCTAssertTrue(renderer.meshBuffer === buffer)
+    XCTAssertTrue(messenger.calls.filter { $0.method == "moveObject" }.isEmpty)
+    send(viewport, press, .ended, CGPoint(x: 600, y: 550))
+    let moves = messenger.calls.filter { $0.method == "moveObject" }
+    XCTAssertEqual(moves.count, 1)
+    let args = try XCTUnwrap(moves.first?.arguments as? [String: Any])
+    XCTAssertEqual(args["id"] as? String, "part")
+    XCTAssertEqual(args["revision"] as? Int, 17)
+    XCTAssertEqual(try XCTUnwrap(args["dx"] as? Double), 20, accuracy: 0.001)
+    XCTAssertEqual(try XCTUnwrap(args["dy"] as? Double), -10, accuracy: 0.001)
+    XCTAssertNotNil(renderer.move) // preview remains until the committed mesh arrives
+    renderer.update(scene(), replaceMesh: true)
+    XCTAssertNil(renderer.move)
+  }
+
+  func testCancellationEmptySpaceAndUnmovedHoldDoNotCommit() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    let press = ViewportPress()
+    send(viewport, press, .began, CGPoint(x: 100, y: 100))
+    XCTAssertNil(renderer.move)
+    send(viewport, press, .ended, CGPoint(x: 200, y: 200))
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    send(viewport, press, .ended, CGPoint(x: 500, y: 500))
+    XCTAssertNil(renderer.move)
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    send(viewport, press, .changed, CGPoint(x: 600, y: 550))
+    send(viewport, press, .cancelled, CGPoint(x: 600, y: 550))
+    XCTAssertNil(renderer.move)
+    XCTAssertTrue(messenger.calls.filter { $0.method == "moveObject" }.isEmpty)
+    XCTAssertEqual(renderer.pick(CGPoint(x: 500, y: 500), size: CGSize(width: 1000, height: 1000))?.id, "part")
+  }
+
+  func testSceneChangesAndRejectedCommitsCancelPreview() throws {
+    let messenger = ViewportMessenger()
+    messenger.acceptMove = false
+    let (viewport, renderer) = try viewport(messenger)
+    let press = ViewportPress()
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    send(viewport, press, .ended, CGPoint(x: 600, y: 550))
+    XCTAssertNil(renderer.move)
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    renderer.update(scene(), replaceMesh: true)
+    send(viewport, press, .ended, CGPoint(x: 600, y: 550))
+    XCTAssertEqual(messenger.calls.filter { $0.method == "moveObject" }.count, 1)
+    messenger.deliver("setMovementEnabled", false)
+    let hold = try XCTUnwrap(viewport.view().gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer }.first { $0.minimumPressDuration > 0 })
+    XCTAssertFalse(viewport.gestureRecognizerShouldBegin(hold))
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    XCTAssertNil(renderer.move)
+  }
+
+  func testEmptyBedOpensContextMenuButObjectAndBackgroundDoNot() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    let press = ViewportPress()
+    send(viewport, press, .began, CGPoint(x: -500, y: 500))
+    send(viewport, press, .ended, CGPoint(x: -500, y: 500))
+    XCTAssertTrue(messenger.calls.isEmpty)
+    send(viewport, press, .began, CGPoint(x: 700, y: 650))
+    XCTAssertNil(renderer.move)
+    let menus = messenger.calls.filter { $0.method == "plateContextMenu" }
+    XCTAssertEqual(menus.count, 1)
+    let point = try XCTUnwrap(menus.first?.arguments as? [String: Double])
+    XCTAssertEqual(point["x"], 700)
+    XCTAssertEqual(point["y"], 650)
+    send(viewport, press, .ended, CGPoint(x: 700, y: 650))
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    XCTAssertNotNil(renderer.move)
+    XCTAssertEqual(messenger.calls.filter { $0.method == "plateContextMenu" }.count, 1)
+    XCTAssertEqual(messenger.calls.filter { $0.method == "moveStarted" }.count, 1)
+    send(viewport, press, .cancelled, CGPoint(x: 500, y: 500))
+  }
+
+  func testLabelsFollowModelsAndDoNotInterceptGestures() throws {
+    let messenger = ViewportMessenger()
+    let (viewport, renderer) = try viewport(messenger)
+    let size = CGSize(width: 1000, height: 1000)
+    XCTAssertTrue(renderer.projectedLabels(size: size).isEmpty)
+    messenger.deliver("setShowLabels", true)
+    renderer.selectedIds = ["part"]
+    let projected = try XCTUnwrap(renderer.projectedLabels(size: size).first)
+    XCTAssertEqual(projected.name, "Deckel.stl")
+    XCTAssertEqual(projected.point.x, 500, accuracy: 0.01)
+    XCTAssertEqual(projected.point.y, 500, accuracy: 0.01)
+    XCTAssertTrue(projected.selected)
+    renderer.onLabels?([projected])
+    let label = try XCTUnwrap(viewport.view().subviews.compactMap { $0 as? UILabel }.first)
+    XCTAssertEqual(label.text, "Deckel.stl")
+    XCTAssertFalse(label.isUserInteractionEnabled)
+    XCTAssertEqual(label.layer.borderWidth, 2)
+    let press = ViewportPress()
+    send(viewport, press, .began, CGPoint(x: 500, y: 500))
+    send(viewport, press, .changed, CGPoint(x: 600, y: 550))
+    let moved = try XCTUnwrap(renderer.projectedLabels(size: size).first)
+    XCTAssertEqual(moved.point.x, 600, accuracy: 0.01)
+    XCTAssertEqual(moved.point.y, 550, accuracy: 0.01)
+    send(viewport, press, .cancelled, CGPoint(x: 600, y: 550))
+    renderer.lastProjection.columns.3.x = 3 // outside viewport
+    XCTAssertTrue(renderer.projectedLabels(size: size).isEmpty)
+    renderer.onLabels?(renderer.projectedLabels(size: size))
+    XCTAssertTrue(viewport.view().subviews.compactMap { $0 as? UILabel }.isEmpty)
+    messenger.deliver("setShowLabels", false)
+    XCTAssertTrue(renderer.projectedLabels(size: size).isEmpty)
+    renderer.update(["vertices": FlutterStandardTypedData(float32: Data())], replaceMesh: true)
+    renderer.showLabels = true
+    XCTAssertTrue(renderer.projectedLabels(size: size).isEmpty)
+  }
+
+  private func sendTransform(_ viewport: MetalViewport, _ press: ViewportPress,
+                             _ phase: UIGestureRecognizer.State, _ point: CGPoint) {
+    press.phase = phase; press.point = point
+    viewport.perform(NSSelectorFromString("transformObject:"),with:press)
+  }
+  private func gizmo(_ renderer: PlateRenderer, _ tool: GizmoTool) throws -> GizmoLayout {
+    renderer.selected = "part"; renderer.selectedIds = ["part"]; renderer.gizmo.tool = tool
+    return try XCTUnwrap(renderer.gizmoLayout(size:CGSize(width:1000,height:1000)))
+  }
+  func testAxisHandlesPreviewOnGPUAndCommitOneWorldSpaceMove() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    let layout = try gizmo(renderer,.move), x = try XCTUnwrap(layout.handles.first { $0.axis == 0 })
+    let recognizer = try XCTUnwrap(viewport.view().gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer }.first { $0.minimumPressDuration == 0 })
+    XCTAssertTrue(recognizer.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.direct.rawValue)))
+    XCTAssertTrue(recognizer.allowedTouchTypes.contains(NSNumber(value:UITouch.TouchType.stylus.rawValue)))
+    XCTAssertEqual(layout.hit(CGPoint(x:x.tip.x+18,y:x.tip.y))?.axis,0)
+    XCTAssertNil(layout.hit(CGPoint(x:20,y:20)))
+    let buffer = renderer.meshBuffer
+    sendTransform(viewport,press,.began,x.tip)
+    let end = CGPoint(x:x.tip.x+50,y:x.tip.y)
+    sendTransform(viewport,press,.changed,end)
+    XCTAssertTrue(renderer.meshBuffer === buffer)
+    XCTAssertEqual(renderer.gizmo.drag!.delta[0],10,accuracy:0.001)
+    XCTAssertTrue(messenger.calls.isEmpty)
+    renderer.showLabels = true
+    XCTAssertEqual(renderer.projectedLabels(size:CGSize(width:1000,height:1000)).first!.point.x,550,accuracy:0.01)
+    sendTransform(viewport,press,.ended,end)
+    sendTransform(viewport,press,.ended,end)
+    let calls = messenger.calls.filter { $0.method == "transformObject" }
+    XCTAssertEqual(calls.count,1)
+    let args = try XCTUnwrap(calls.first?.arguments as? [String:Any])
+    XCTAssertEqual(args["id"] as? String,"part"); XCTAssertEqual(args["revision"] as? Int,17)
+    XCTAssertEqual(args["tool"] as? String,"move")
+    XCTAssertEqual((args["delta"] as! [Double])[0],10,accuracy:0.001)
+    renderer.update(scene(),replaceMesh:true); XCTAssertNil(renderer.gizmo.drag)
+  }
+  func testRotationRingsTrackAnglesAndPreviewAroundThePivot() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    let layout = try gizmo(renderer,.rotate)
+    let ring = try XCTUnwrap(layout.handles.first { $0.axis == 2 })
+    let a = ring.points[12], b = ring.points[36] // +90 degrees, away from crossings
+    XCTAssertEqual(layout.hit(a)?.axis,2)
+    sendTransform(viewport,press,.began,a); sendTransform(viewport,press,.changed,b)
+    let drag = try XCTUnwrap(renderer.gizmo.drag)
+    XCTAssertEqual(drag.delta[2],90,accuracy:0.01)
+    let pivot = drag.target.pivot, transformed = drag.preview * SIMD4(pivot+gizmoAxes[0]*10,1)
+    XCTAssertEqual(transformed.x,pivot.x,accuracy:0.001)
+    XCTAssertEqual(transformed.z,pivot.z-10,accuracy:0.001)
+    sendTransform(viewport,press,.ended,b)
+    XCTAssertEqual(messenger.calls.filter { $0.method == "transformObject" }.count,1)
+  }
+  func testScalingUsesLocalAxesAndUniformHandleAndClampsBeforeZero() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    renderer.ranges[0]["rotation"] = [0.0,0.0,90.0]
+    var layout = try gizmo(renderer,.scale)
+    let x = try XCTUnwrap(layout.handles.first { $0.axis == 0 })
+    XCTAssertEqual(layout.hit(x.tip)?.axis,0) // camera-facing Z must not obscure X
+    let z = try XCTUnwrap(layout.handles.first { $0.axis == 2 })
+    XCTAssertTrue(z.fallback); XCTAssertGreaterThan(hypot(z.tip.x-x.tip.x,z.tip.y-x.tip.y),44)
+    sendTransform(viewport,press,.began,x.tip)
+    sendTransform(viewport,press,.changed,CGPoint(x:x.tip.x,y:x.tip.y-CGFloat(log(2.0)*100)))
+    let drag = try XCTUnwrap(renderer.gizmo.drag)
+    XCTAssertEqual(drag.delta[0],2,accuracy:0.001)
+    XCTAssertEqual(drag.delta[1],1); XCTAssertEqual(drag.delta[2],1)
+    let point = drag.preview * SIMD4(drag.target.pivot+gizmoAxes[1]*10,1)
+    XCTAssertEqual(point.z,drag.target.pivot.z-20,accuracy:0.001)
+    sendTransform(viewport,press,.cancelled,x.tip)
+    layout = try gizmo(renderer,.scale)
+    sendTransform(viewport,press,.began,layout.origin)
+    sendTransform(viewport,press,.changed,CGPoint(x:layout.origin.x+CGFloat(log(2.0)*100*sqrt(2.0)),y:layout.origin.y))
+    for v in renderer.gizmo.drag!.delta { XCTAssertEqual(v,2,accuracy:0.001) }
+    sendTransform(viewport,press,.changed,CGPoint(x:layout.origin.x-10000,y:layout.origin.y))
+    for v in renderer.gizmo.drag!.delta { XCTAssertEqual(v,0.01,accuracy:0.00001) }
+  }
+  func testGroupGizmosUseCombinedBoundsPreviewOnlySelectionAndCommitAllIDs() throws {
+    let size = CGSize(width:1000,height:1000)
+    for tool in [GizmoTool.move, .rotate, .scale] {
+      let messenger = ViewportMessenger(), press = ViewportPress()
+      let (viewport, renderer) = try viewport(messenger)
+      var args = scene(), vertices = [Float](), ranges = [[String:Any]]()
+      for (index, x) in [Float(-30),30,70].enumerated() {
+        let half: Float = index == 1 ? 20 : 10
+        let points: [Float] = [x-half,-10,10, x+half,-10,10, x+half,10,10,
+                               x-half,-10,10, x+half,10,10, x-half,10,10]
+        ranges.append(["id":"part\(index)","name":"Teil \(index)","start":vertices.count/3,"count":6,
+                       "pivot":[x,0,10],"rotation":[20,35,Float(index)*40],
+                       "bounds":[x-half,-10,10,x+half,10,10]])
+        vertices += points
+      }
+      args["vertices"] = FlutterStandardTypedData(float32:vertices.withUnsafeBytes { Data($0) })
+      args["objects"] = ranges; args["selected"] = "part1"; args["selectedIds"] = ["part0","part1"]
+      renderer.update(args,replaceMesh:true); renderer.gizmo.tool = tool; renderer.showLabels = true
+      let layout = try XCTUnwrap(renderer.gizmoLayout(size:size)), buffer = renderer.meshBuffer
+      XCTAssertEqual(layout.target.ids,["part0","part1"])
+      XCTAssertEqual(layout.target.pivot.x,5,accuracy:0.001) // centre of bounds [-40,50]
+      XCTAssertEqual(layout.target.orientation,matrix_identity_float3x3)
+      let start: CGPoint, end: CGPoint
+      if tool == .rotate {
+        let ring = try XCTUnwrap(layout.handles.first { $0.axis == 2 })
+        start = ring.points[12]; end = ring.points[36]
+      } else {
+        let x = try XCTUnwrap(layout.handles.first { $0.axis == 0 })
+        start = x.tip
+        end = CGPoint(x:start.x+(tool == .move ? 50 : CGFloat(log(2.0)*100)),y:start.y)
+      }
+      sendTransform(viewport,press,.began,start); sendTransform(viewport,press,.changed,end)
+      let drag = try XCTUnwrap(renderer.gizmo.drag)
+      let labels = renderer.projectedLabels(size:size).sorted { $0.id < $1.id }
+      XCTAssertEqual(labels.count,3); XCTAssertTrue(renderer.meshBuffer === buffer)
+      for index in 0..<3 {
+        let x = [Float(-30),30,70][index]
+        let original = SIMD4<Float>(x,10.1,0,1)
+        let world = index < 2 ? drag.preview * original : original
+        let projected = try XCTUnwrap(layout.projection.project(SIMD3(world.x,world.y,world.z)))
+        XCTAssertEqual(labels[index].point.x,projected.x,accuracy:0.01)
+        XCTAssertEqual(labels[index].point.y,projected.y,accuracy:0.01)
+      }
+      if tool == .move { XCTAssertEqual(labels[0].point.x,400,accuracy:0.01) }
+      if tool == .rotate { XCTAssertEqual(labels[0].point.x,525,accuracy:0.01); XCTAssertEqual(labels[0].point.y,675,accuracy:0.01) }
+      if tool == .scale { XCTAssertEqual(labels[0].point.x,175,accuracy:0.01); XCTAssertEqual(labels[1].point.x,775,accuracy:0.01) }
+      XCTAssertEqual(labels[2].point.x,850,accuracy:0.01)
+      sendTransform(viewport,press,.ended,end); sendTransform(viewport,press,.ended,end)
+      XCTAssertEqual(messenger.calls.count,1)
+      let commit = try XCTUnwrap(messenger.calls.first?.arguments as? [String:Any])
+      XCTAssertEqual(commit["ids"] as? [String],["part0","part1"])
+      XCTAssertEqual(commit["revision"] as? Int,17)
+      renderer.gizmo.cancel()
+      sendTransform(viewport,press,.began,start)
+      messenger.deliver("setSelection",["selected":"part0","selectedIds":["part0"]])
+      sendTransform(viewport,press,.ended,end)
+      XCTAssertNil(renderer.gizmo.drag); XCTAssertEqual(messenger.calls.count,1)
+    }
+  }
+
+  func testGizmoCancellationBusySelectionAndRejectedCommitsLeaveNoPreview() throws {
+    let messenger = ViewportMessenger(), press = ViewportPress()
+    let (viewport, renderer) = try viewport(messenger)
+    let x = try XCTUnwrap(try gizmo(renderer,.move).handles.first { $0.axis == 0 })
+    let end = CGPoint(x:x.tip.x+50,y:x.tip.y)
+    sendTransform(viewport,press,.began,x.tip); sendTransform(viewport,press,.changed,end)
+    sendTransform(viewport,press,.cancelled,end)
+    XCTAssertNil(renderer.gizmo.drag); XCTAssertTrue(messenger.calls.isEmpty)
+    sendTransform(viewport,press,.began,x.tip); sendTransform(viewport,press,.ended,x.tip)
+    XCTAssertNil(renderer.gizmo.drag); XCTAssertTrue(messenger.calls.isEmpty)
+    sendTransform(viewport,press,.began,x.tip)
+    messenger.deliver("setMovementEnabled",false)
+    XCTAssertNil(renderer.gizmo.drag); XCTAssertNil(renderer.gizmoLayout(size:CGSize(width:1000,height:1000)))
+    sendTransform(viewport,press,.ended,end); XCTAssertTrue(messenger.calls.isEmpty)
+    messenger.deliver("setMovementEnabled",true)
+    sendTransform(viewport,press,.began,x.tip)
+    messenger.deliver("setSelection",["selected":"part","selectedIds":["part","other"]])
+    XCTAssertNil(renderer.gizmo.drag); XCTAssertNil(renderer.gizmoLayout(size:CGSize(width:1000,height:1000)))
+    messenger.deliver("setSelection",["selected":"part","selectedIds":["part"]])
+    messenger.acceptMove = false
+    sendTransform(viewport,press,.began,x.tip); sendTransform(viewport,press,.ended,end)
+    XCTAssertNil(renderer.gizmo.drag)
+    sendTransform(viewport,press,.began,x.tip)
+    NotificationCenter.default.post(name:UIApplication.willResignActiveNotification,object:nil)
+    XCTAssertNil(renderer.gizmo.drag)
+    sendTransform(viewport,press,.began,x.tip)
+    messenger.deliver("setGizmoTool","rotate"); XCTAssertNil(renderer.gizmo.drag)
+  }
+}
+
+private final class ViewportPress: UILongPressGestureRecognizer {
+  var phase: UIGestureRecognizer.State = .possible
+  var point = CGPoint.zero
+  override var state: UIGestureRecognizer.State { get { phase } set { phase = newValue } }
+  override func location(in view: UIView?) -> CGPoint { point }
+}
+
+private final class ViewportMessenger: NSObject, FlutterBinaryMessenger {
+  let codec = FlutterStandardMethodCodec.sharedInstance()
+  var calls: [FlutterMethodCall] = []
+  var handler: FlutterBinaryMessageHandler?
+  var acceptMove = true
+  func send(onChannel channel: String, message: Data?) {
+    send(onChannel: channel, message: message, binaryReply: nil)
+  }
+  func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply?) {
+    if let message { calls.append(codec.decodeMethodCall(message)) }
+    callback?(codec.encodeSuccessEnvelope(acceptMove))
+  }
+  func setMessageHandlerOnChannel(_ channel: String, binaryMessageHandler handler: FlutterBinaryMessageHandler?) -> FlutterBinaryMessengerConnection {
+    self.handler = handler; return 1
+  }
+  func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) { handler = nil }
+  func deliver(_ method: String, _ arguments: Any) {
+    handler?(codec.encode(FlutterMethodCall(methodName: method, arguments: arguments)), { _ in })
+  }
 }

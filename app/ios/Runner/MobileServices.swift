@@ -29,16 +29,17 @@ final class MobileServices: NSObject {
                 host.present(UINavigationController(rootViewController: controller), animated: true)
             case "cloudFinish":
                 self.login?.finish(call.arguments as? String); result(nil)
-            case "secureRead", "secureWrite", "secureDelete":
-                var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "org.community.plateStudio.cloud", kSecAttrAccount as String: "session"]
-                if call.method == "secureRead" {
+            case "secureRead", "secureWrite", "secureDelete", "signingRead", "signingWrite", "signingDelete", "cloudJobRead", "cloudJobWrite", "cloudJobDelete":
+                let account = call.method.hasPrefix("signing") ? "signing" : call.method.hasPrefix("cloudJob") ? "pending-job" : "session"
+                var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "org.community.plateStudio.cloud", kSecAttrAccount as String: account]
+                if call.method.hasSuffix("Read") {
                     query[kSecReturnData as String] = true
                     var item: CFTypeRef?
                     let status = SecItemCopyMatching(query as CFDictionary, &item)
                     if status == errSecItemNotFound { result(nil) }
                     else if status == errSecSuccess, let data = item as? Data { result(String(data: data, encoding: .utf8)) }
                     else { result(FlutterError(code: "keychain", message: "Anmeldedaten konnten nicht gelesen werden", details: status)) }
-                } else if call.method == "secureDelete" {
+                } else if call.method.hasSuffix("Delete") {
                     let status = SecItemDelete(query as CFDictionary)
                     if status == errSecSuccess || status == errSecItemNotFound { result(nil) }
                     else { result(FlutterError(code: "keychain", message: "Anmeldedaten konnten nicht gelöscht werden", details: status)) }

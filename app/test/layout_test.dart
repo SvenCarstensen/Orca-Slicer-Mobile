@@ -24,10 +24,18 @@ void main() {
       await tester.runAsync(controller.initialize);
       await tester.pumpWidget(PlateStudioApp(controller: controller));
       expect(find.text('Bambu Studio for iPad'), findsOneWidget);
-      await tester.tap(find.text('Mit Beispiel ausprobieren'));
+      await tester.tap(find.byTooltip('Beispielwürfel'));
       await tester.pumpAndSettle();
       expect(find.text('Kalibrierwürfel.stl'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Datei'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Neues Projekt'));
+      await tester.pumpAndSettle();
+      expect(controller.objects, isEmpty);
+      expect(find.text('Modelle zur Druckplatte hinzufügen'), findsNothing);
+      expect(find.text('Mit Beispiel ausprobieren'), findsNothing);
+      expect(find.byTooltip('Importieren'), findsOneWidget);
       controller.network.state = {
         'connection': 'connected',
         'telemetry': {

@@ -29,6 +29,7 @@ void main() {
       c.demo();
       c.editObject(name: 'Second plate', scale: [.4, .4, .4]);
       c.selectPlate(0);
+      c.configurePlate(name: 'Hauptplatte', locked: true);
       final state = c.objects
           .map(
             (o) => [
@@ -48,6 +49,8 @@ void main() {
       await c.importFiles([XFile(saved!)]);
       expect(c.error, isNull);
       expect(c.plates.length, 2);
+      expect(c.plates.first, 'Hauptplatte');
+      expect(c.lockedPlates, {0});
       expect(
         c.objects
             .map(
@@ -89,7 +92,6 @@ void main() {
       await capture('preview');
       c.setPreviewLayer(c.toolpath!.layers.length - 1);
       await tester.tap(find.text('3D'));
-      await tester.tap(find.text('Bis zur Schicht'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await binding.takeScreenshot('studio-preview-3d');

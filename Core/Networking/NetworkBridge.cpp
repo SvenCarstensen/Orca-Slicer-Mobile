@@ -1,4 +1,5 @@
 #include "obn/mqtt_client.hpp"
+#include "AmsDrying.hpp"
 #include "obn/ftps.hpp"
 #include "obn/ssdp.hpp"
 #include "obn/print_job.hpp"
@@ -64,7 +65,8 @@ void connect(const json& r) {
         auto data=json::parse(msg.payload,nullptr,false);if(data.is_discarded() || !data.is_object()) return;
         std::lock_guard<std::mutex> l(stateMutex);
         state["telemetry"].merge_patch(data);
-        if(data.contains("print") && data["print"].is_object() && data["print"].contains("result")) state["lastCommand"]=data["print"];
+        for(const auto* section : {"print","camera"})
+            if(data.contains(section) && data[section].is_object() && data[section].contains("result")) state["lastCommand"]=data[section];
     });
     obn::mqtt::ConnectConfig cfg;
     cfg.host=next->host;cfg.username="bblp";cfg.password=next->code;cfg.ca_file=next->ca;cfg.tls_verify_hostname=next->serial;
@@ -82,10 +84,12 @@ BBL::PrintParams printParams(const json& r) {
     p.ams_mapping=r.value("amsMapping",json::array()).dump();
     return p;
 }
-json deviceControl(const json& r) {
+json deviceControl(const json& r,const json& telemetry=json::object()) {
     auto action=r.at("action").get<std::string>();
     json body={{"sequence_id",obn::next_mqtt_seq_id()}};std::string section="print";
-    if(action=="light") {
+    if(action=="amsDrying") {
+        body.update(tablet::ams::command(r,telemetry));
+    } else if(action=="light") {
         section="system";body.update({{"command","ledctrl"},{"led_node","chamber_light"},{"led_mode",r.value("enabled",false)?"on":"off"},{"led_on_time",500},{"led_off_time",500},{"loop_times",1},{"interval_time",0}});
     } else if(action=="speed") {
         int v=r.at("value");if(v<1||v>4)throw std::runtime_error("Ungültiger Druckmodus");
@@ -100,15 +104,39 @@ json deviceControl(const json& r) {
     } else if(action=="calibration") {
         int option=r.at("option");if(option<=0||(option&~14))throw std::runtime_error("Ungültige Kalibrierung");
         body.update({{"command","calibration"},{"option",option}});
+    } else if(action=="amsLoad" || action=="amsUnload" || action=="amsRfid" || action=="amsSettings") {
+        const int ams=r.at("ams"), slot=r.value("slot",0);
+        if(ams<0 || ams>15 || slot<0 || slot>3)throw std::runtime_error("Ungültiger AMS-Steckplatz. Dieses AMS-Adressformat wird noch nicht unterstützt.");
+        if(action=="amsRfid")body.update({{"command","ams_get_rfid"},{"ams_id",ams},{"slot_id",slot}});
+        else if(action=="amsSettings")body.update({{"command","ams_user_setting"},{"ams_id",ams},{"startup_read_option",r.at("startup").get<bool>()},{"tray_read_option",r.at("insertion").get<bool>()},{"calibrate_remain_flag",r.at("remaining").get<bool>()}});
+        else {
+            int current=r.at("current"),target=r.at("temperature");
+            if(current<0 || current>350 || target<170 || target>320)throw std::runtime_error("Ungültige Filamentwechsel-Temperatur (170–320 °C).");
+            if(r.contains("extruder")) {
+                int extruder=r.at("extruder");if(extruder<0||extruder>1)throw std::runtime_error("Ungültiger Extruder");
+                body["extruder_id"]=extruder;
+            }
+            const bool unload=action=="amsUnload";
+            body.update({{"command","ams_change_filament"},{"ams_id",ams},{"slot_id",unload?255:slot},{"target",unload?255:ams*4+slot},{"curr_temp",current},{"tar_temp",target}});
+        }
+    } else if(action=="amsControl") {
+        const auto v=r.at("value").get<std::string>();
+        if(v!="pause" && v!="resume" && v!="abort")throw std::runtime_error("Ungültiger AMS-Befehl");
+        body.update({{"command","ams_control"},{"param",v}});
+    } else if(action=="amsBackup") {
+        body.update({{"command","print_option"},{"auto_switch_filament",r.at("enabled").get<bool>()}});
+    } else if(action=="cameraRecord" || action=="cameraTimelapse") {
+        section="camera";body.update({{"command",action=="cameraRecord"?"ipcam_record_set":"ipcam_timelapse"},{"control",r.at("enabled").get<bool>()?"enable":"disable"}});
     } else throw std::runtime_error("Unknown device control");
     return {{section,body}};
 }
 json execute(const json& r) {
     const std::string op=r.at("operation");
-    if(op=="poll") {std::lock_guard<std::mutex> l(stateMutex);return state;}
+    if(op=="poll") {std::lock_guard<std::mutex> l(stateMutex);auto out=state;out["dryers"]=tablet::ams::dryers(state["telemetry"].value("print",json::object()));return out;}
     if(op=="cancel") {cancelTransfer=true;return json::object();}
     std::lock_guard<std::mutex> control(operationMutex);
-    if(op=="build_control")return deviceControl(r);
+    if(op=="build_control")return deviceControl(r,r.value("telemetry",json::object()));
+    if(op=="drying_state")return {{"dryers",tablet::ams::dryers(r.at("telemetry"))}};
     if(op=="version") return {{"name","Open Bamboo Networking"},{"version",OBN_PROJECT_VERSION},{"commit","7292dc23c492fabc2874ce614690595ef430d779"},{"tlsVerification",true},{"cloud",true}};
     if(op=="connect") {connect(r);return json::object();}
     if(op=="disconnect") {session.reset();discovery.stop();setState("connection","disconnected");return json::object();}
@@ -135,7 +163,10 @@ json execute(const json& r) {
         return json::parse(obn::print_job::build_project_file_json(p,opts));
     }
     if(!session || !session->client->is_connected())throw std::runtime_error("Drucker ist nicht verbunden.");
-    if(op=="control") {publish(deviceControl(r));return {{"sent",true}};}
+    if(op=="control") {
+        json telemetry;{std::lock_guard<std::mutex> l(stateMutex);telemetry=state["telemetry"].value("print",json::object());}
+        publish(deviceControl(r,telemetry));return {{"sent",true}};
+    }
     if(op=="command") {
         auto command=required(r,"command");
         if(command!="pause" && command!="resume" && command!="stop" && command!="pushall")throw std::runtime_error("Unsupported printer command");

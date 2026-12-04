@@ -1,11 +1,18 @@
+import 'package:flutter/foundation.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../platform/model_viewport.dart';
+import '../../domain/object_transform.dart';
 import 'studio_controller.dart';
 import 'settings_panel.dart';
+import 'plate_toolbar.dart';
 import 'toolpath_view.dart';
 import '../device/device_panel.dart';
+
+part 'desktop_actions.dart';
+part 'model_editing.dart';
 
 class StudioScreen extends StatefulWidget {
   final StudioController? controller;
@@ -20,6 +27,10 @@ class _StudioScreenState extends State<StudioScreen>
   final scaffold = GlobalKey<ScaffoldState>();
   int cameraReset = 0;
   String camera = 'iso';
+  TransformTool transformTool = TransformTool.none;
+  bool objectsExpanded = true;
+  bool plateMenuOpen = false;
+  bool multipleSelection = false;
   @override
   void initState() {
     super.initState();
@@ -76,6 +87,17 @@ class _StudioScreenState extends State<StudioScreen>
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () async =>
             share(await c.saveProject()),
         const SingleActivator(LogicalKeyboardKey.keyD, meta: true): c.duplicate,
+        const SingleActivator(LogicalKeyboardKey.keyA, meta: true):
+            c.selectAllOnPlate,
+        const SingleActivator(LogicalKeyboardKey.keyC, meta: true):
+            c.copySelection,
+        const SingleActivator(LogicalKeyboardKey.keyX, meta: true): () =>
+            c.copySelection(cut: true),
+        const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+            c.pasteSelection,
+        const SingleActivator(LogicalKeyboardKey.escape): c.cutPlane != null
+            ? c.cancelCut
+            : c.clearSelection,
         const SingleActivator(LogicalKeyboardKey.delete): c.remove,
       },
       child: Focus(
@@ -284,7 +306,7 @@ class _StudioScreenState extends State<StudioScreen>
   Widget _sliceButtons() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (c.slicing)
+      if (c.slicing || c.orienting)
         OutlinedButton(onPressed: c.cancel, child: const Text('Abbrechen'))
       else
         FilledButton.icon(
@@ -294,6 +316,26 @@ class _StudioScreenState extends State<StudioScreen>
           icon: const Icon(Icons.layers, size: 16),
           label: const Text('Platte slicen'),
         ),
+      PopupMenuButton<String>(
+        tooltip: 'Weitere Slicing-Aktionen',
+        enabled: !c.busy,
+        onSelected: (action) async {
+          if (action == 'all') await c.sliceAll();
+          if (action == 'export') await _sharePlates();
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'all',
+            enabled: c.objects.any((o) => o.printable),
+            child: const Text('Alle Platten slicen'),
+          ),
+          PopupMenuItem(
+            value: 'export',
+            enabled: c.plateSlices.isNotEmpty,
+            child: Text('${c.plateSlices.length} fertige Platten exportieren'),
+          ),
+        ],
+      ),
       const SizedBox(width: 8),
       OutlinedButton.icon(
         onPressed: c.output != null && !c.busy
@@ -331,33 +373,69 @@ class _StudioScreenState extends State<StudioScreen>
               ),
               const SizedBox(width: 8),
               _tool(
+                'Mehrfachauswahl',
+                Icons.checklist,
+                c.busy
+                    ? null
+                    : () => setState(
+                        () => multipleSelection = !multipleSelection,
+                      ),
+                selected: multipleSelection,
+              ),
+              _selectionTools(),
+              _tool(
                 'Verschieben',
                 Icons.open_with,
-                c.selection == null || c.busy
+                !c.hasSelection || c.busy
                     ? null
-                    : () => _transform('Verschieben', c.selection!.position),
+                    : () => _selectTransform(TransformTool.move),
+                selected: transformTool == TransformTool.move,
               ),
               _tool(
                 'Drehen',
                 Icons.rotate_right,
-                c.selection == null || c.busy
+                !c.hasSelection || c.busy
                     ? null
-                    : () => _transform('Drehen', c.selection!.rotation),
+                    : () => _selectTransform(TransformTool.rotate),
+                selected: transformTool == TransformTool.rotate,
               ),
               _tool(
                 'Skalieren',
                 Icons.aspect_ratio,
-                c.selection == null || c.busy
+                !c.hasSelection || c.busy
                     ? null
-                    : () => _transform(
-                        'Skalieren',
-                        c.selection!.scale.map((v) => v * 100).toList(),
-                      ),
+                    : () => _selectTransform(TransformTool.scale),
+                selected: transformTool == TransformTool.scale,
               ),
+              if (transformTool != TransformTool.none)
+                _tool(
+                  'Transformationswerte eingeben',
+                  Icons.edit_note,
+                  !c.hasSelection || c.busy
+                      ? null
+                      : () => _transform(
+                          transformTool.label,
+                          c.selection == null
+                              ? List.filled(
+                                  3,
+                                  transformTool == TransformTool.scale
+                                      ? 100.0
+                                      : 0.0,
+                                )
+                              : switch (transformTool) {
+                                  TransformTool.move => c.selection!.position,
+                                  TransformTool.rotate => c.selection!.rotation,
+                                  _ =>
+                                    c.selection!.scale
+                                        .map((v) => v * 100)
+                                        .toList(),
+                                },
+                        ),
+                ),
               _tool(
                 'Auf Druckplatte ablegen',
                 Icons.vertical_align_bottom,
-                c.selection == null || c.busy ? null : c.ground,
+                !c.hasSelection || c.busy ? null : c.ground,
               ),
               _tool(
                 'Spiegeln X',
@@ -367,17 +445,19 @@ class _StudioScreenState extends State<StudioScreen>
               _tool(
                 'Duplizieren',
                 Icons.copy_all_outlined,
-                c.selection == null || c.busy ? null : c.duplicate,
+                !c.hasSelection || c.busy ? null : c.duplicate,
               ),
               _tool(
                 'Automatisch anordnen',
                 Icons.grid_view,
-                c.busy ? null : c.arrange,
+                c.busy || c.plateLocked || c.plateObjects.isEmpty
+                    ? null
+                    : c.arrange,
               ),
               _tool(
                 'Löschen',
                 Icons.delete_outline,
-                c.selection == null || c.busy ? null : c.remove,
+                !c.hasSelection || c.busy ? null : c.remove,
               ),
               PopupMenuButton<String>(
                 tooltip: 'Modellwerkzeuge',
@@ -391,7 +471,12 @@ class _StudioScreenState extends State<StudioScreen>
                     'sphere': 'Kugel hinzufügen',
                     'text': 'Text hinzufügen',
                     'cut': 'Schneiden',
+                    'advancedCut': 'Erweiterter Schnitt / Steckverbinder',
+                    'volume': 'Zusatzvolumen hinzufügen / bearbeiten',
+                    'paint': 'Modell bemalen',
                     'layers': 'Variable Schichthöhen',
+                    'adaptive': 'Adaptive Schichthöhen',
+                    'simplify': 'Modell vereinfachen',
                     'split': 'In Teile zerlegen',
                     'union': 'Vereinigung',
                     'difference': 'Differenz',
@@ -434,15 +519,42 @@ class _StudioScreenState extends State<StudioScreen>
           ),
         ),
       ),
+      if (c.paintTool != 'none') _paintBar(),
+      if (c.cutPlane != null) _cutBar(),
       Expanded(
         child: Stack(
           children: [
             Positioned.fill(
               child: ModelViewport(
+                cutPlane: c.cutViewport,
+                onCutConnector: c.updateCutConnector,
+                onCutPlane: (id, revision, version, origin, normal) =>
+                    c.updateCutPlane(
+                      id,
+                      revision,
+                      version,
+                      origin,
+                      normal,
+                      viewportCoordinates: true,
+                    ),
                 mesh: c.renderedMesh,
                 objects: c.viewportObjects,
                 selectedId: c.selectedId,
-                onSelect: c.select,
+                selectedIds: c.selectedIds,
+                onSelect: multipleSelection ? c.toggleSelection : c.select,
+                paintTool: c.busy ? 'none' : c.paintTool,
+                paintValue: c.paintValue,
+                brushRadius: c.brushRadius,
+                onPaint: c.paintFaces,
+                onMoveStart: c.selectForDrag,
+                onPlateContextMenu: _showPlateMenu,
+                onMove: c.moveObjectOnPlate,
+                onTransform: c.transformSelection,
+                transformTool: c.paintTool == 'none'
+                    ? transformTool
+                    : TransformTool.none,
+                movementEnabled: !c.busy && c.cutPlane == null,
+                showLabels: c.showLabels,
                 scale: 1,
                 rotation: 0,
                 bed: c.printer.bed,
@@ -452,6 +564,45 @@ class _StudioScreenState extends State<StudioScreen>
                 camera: camera,
               ),
             ),
+            if (transformTool != TransformTool.none &&
+                c.hasSelection &&
+                !c.busy)
+              Positioned(
+                left: 12,
+                right: 12,
+                top: 66,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xcc25262b),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      (c.selectedIds.length > 1
+                              ? '${c.selectedIds.length} Objekte · '
+                              : '') +
+                          switch (transformTool) {
+                            TransformTool.move =>
+                              'Verschieben · X/Y/Z-Griffe ziehen',
+                            TransformTool.rotate =>
+                              'Drehen · Achsenringe ziehen',
+                            _ =>
+                              c.selectedIds.length > 1
+                                  ? 'Skalieren · Druckerachsen · Weiß: proportional'
+                                  : 'Skalieren · lokale Achsen · Weiß: proportional',
+                          },
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 12,
               top: 12,
@@ -462,7 +613,12 @@ class _StudioScreenState extends State<StudioScreen>
                 children: [
                   for (var i = 0; i < c.plates.length; i++)
                     InputChip(
-                      avatar: const Icon(Icons.crop_square, size: 14),
+                      avatar: Icon(
+                        c.lockedPlates.contains(i)
+                            ? Icons.lock_outline
+                            : Icons.crop_square,
+                        size: 14,
+                      ),
                       label: Text(c.plates[i]),
                       selected: c.activePlate == i,
                       onSelected: c.busy ? null : (_) => c.selectPlate(i),
@@ -475,38 +631,29 @@ class _StudioScreenState extends State<StudioScreen>
                 ],
               ),
             ),
-            if (c.plateObjects.isEmpty)
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: const Color(0xe628292e),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.view_in_ar,
-                        size: 42,
-                        color: Colors.white54,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text('Modelle zur Druckplatte hinzufügen'),
-                      const SizedBox(height: 18),
-                      FilledButton.icon(
-                        onPressed: c.busy ? null : c.importModels,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Modell importieren'),
-                      ),
-                      TextButton(
-                        onPressed: c.busy ? null : c.demo,
-                        child: const Text('Mit Beispiel ausprobieren'),
-                      ),
-                    ],
-                  ),
+            Positioned(
+              top: 76,
+              bottom: 64,
+              right: 12,
+              width: 48,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: PlateToolbar(
+                  locked: c.plateLocked,
+                  onOrient: c.canAutoOrient ? c.autoOrient : null,
+                  onRemove: c.busy || c.plates.length == 1
+                      ? null
+                      : c.removePlate,
+                  onArrange: c.busy || c.plateLocked || c.plateObjects.isEmpty
+                      ? null
+                      : c.arrange,
+                  onLock: c.busy
+                      ? null
+                      : () => c.configurePlate(locked: !c.plateLocked),
+                  onSettings: c.busy ? null : _plateSettings,
                 ),
               ),
+            ),
             if (c.plateObjects.isNotEmpty)
               Positioned(
                 left: 12,
@@ -523,56 +670,79 @@ class _StudioScreenState extends State<StudioScreen>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: Text(
-                          'Objekte',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                      InkWell(
+                        onTap: () =>
+                            setState(() => objectsExpanded = !objectsExpanded),
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(
+                            children: [
+                              const Text(
+                                'Objekte',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const Spacer(),
+                              Icon(
+                                objectsExpanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                size: 18,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Flexible(
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: c.plateObjects
-                              .map(
-                                (o) => Material(
-                                  color: Colors.transparent,
-                                  child: ListTile(
-                                    dense: true,
-                                    selected: c.selectedId == o.id,
-                                    selectedTileColor: const Color(0xff25583b),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
+                      if (objectsExpanded)
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: c.plateObjects
+                                .map(
+                                  (o) => Material(
+                                    color: Colors.transparent,
+                                    child: ListTile(
+                                      dense: true,
+                                      selected: c.selectedIds.contains(o.id),
+                                      selectedTileColor: const Color(
+                                        0xff25583b,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                      leading: Checkbox(
+                                        value: o.printable,
+                                        onChanged: c.busy
+                                            ? null
+                                            : (v) {
+                                                c.select(o.id);
+                                                c.editObject(printable: v);
+                                              },
+                                      ),
+                                      title: Text(
+                                        o.parentId == null
+                                            ? o.name
+                                            : '↳ ${o.name}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      onTap: () => multipleSelection
+                                          ? c.toggleSelection(o.id)
+                                          : c.select(o.id),
+                                      onLongPress: () {
+                                        c.select(o.id);
+                                        _objectProperties();
+                                      },
                                     ),
-                                    leading: Checkbox(
-                                      value: o.printable,
-                                      onChanged: c.busy
-                                          ? null
-                                          : (v) {
-                                              c.select(o.id);
-                                              c.editObject(printable: v);
-                                            },
-                                    ),
-                                    title: Text(
-                                      o.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                    onTap: () => c.select(o.id),
-                                    onLongPress: () {
-                                      c.select(o.id);
-                                      _objectProperties();
-                                    },
                                   ),
-                                ),
-                              )
-                              .toList(),
+                                )
+                                .toList(),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -591,10 +761,260 @@ class _StudioScreenState extends State<StudioScreen>
       ),
     ],
   );
-  Widget _tool(String title, IconData icon, VoidCallback? action) => Tooltip(
+  void _selectTransform(TransformTool tool) {
+    if (c.cutPlane != null) c.cancelCut();
+    setState(
+      () => transformTool = transformTool == tool ? TransformTool.none : tool,
+    );
+  }
+
+  Widget _tool(
+    String title,
+    IconData icon,
+    VoidCallback? action, {
+    bool selected = false,
+  }) => Tooltip(
     message: title,
-    child: IconButton(onPressed: action, icon: Icon(icon, size: 22)),
+    child: IconButton(
+      onPressed: action,
+      isSelected: selected,
+      style: selected
+          ? IconButton.styleFrom(
+              backgroundColor: const Color(0xff087e40),
+              foregroundColor: Colors.white,
+            )
+          : null,
+      icon: Icon(icon, size: 22),
+    ),
   );
+
+  RelativeRect _menuPosition(Offset point) {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    return RelativeRect.fromRect(
+      overlay.globalToLocal(point) & const Size(1, 1),
+      Offset.zero & overlay.size,
+    );
+  }
+
+  Future<void> _showPlateMenu(Offset point) async {
+    if (plateMenuOpen || c.busy || !mounted) return;
+    plateMenuOpen = true;
+    final plate = c.activePlate, revision = c.revision;
+    final hasObjects = c.plateObjects.isNotEmpty;
+    PopupMenuItem<String> item(
+      String value,
+      String label, {
+      bool enabled = true,
+    }) => PopupMenuItem(
+      value: value,
+      enabled: enabled,
+      height: 44,
+      child: Text(label),
+    );
+    String? action;
+    try {
+      action = await showMenu<String>(
+        context: context,
+        position: _menuPosition(point),
+        color: const Color(0xff45464c),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xff77787e)),
+        ),
+        constraints: const BoxConstraints(minWidth: 260, maxWidth: 290),
+        items: [
+          item('selectAll', 'Alle auswählen', enabled: hasObjects),
+          item('deleteAll', 'Alle löschen', enabled: hasObjects),
+          item('arrange', 'Anordnen', enabled: hasObjects && !c.plateLocked),
+          item('orient', 'Automatisch ausrichten', enabled: c.canAutoOrient),
+          item('expand', 'Alle aufklappen', enabled: hasObjects),
+          item('collapse', 'Alle zuklappen', enabled: hasObjects),
+          item(
+            'deletePlate',
+            'Druckplatte löschen',
+            enabled: c.plates.length > 1,
+          ),
+          item(
+            'movePlate',
+            'Druckplatte verschieben',
+            enabled: c.plates.length > 1,
+          ),
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: 'primitive',
+            height: 44,
+            child: Row(
+              children: [
+                Expanded(child: Text('Grundkörper hinzufügen')),
+                Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
+          ),
+          item('lock', c.plateLocked ? 'Entsperren' : 'Sperren'),
+          item('rename', 'Plattenname bearbeiten'),
+          CheckedPopupMenuItem(
+            value: 'labels',
+            checked: c.showLabels,
+            child: const Text('Schichtbeschriftungen anzeigen'),
+          ),
+        ],
+      );
+    } finally {
+      plateMenuOpen = false;
+    }
+    if (!mounted ||
+        c.busy ||
+        c.activePlate != plate ||
+        c.revision != revision) {
+      return;
+    }
+    switch (action) {
+      case 'selectAll':
+        c.selectAllOnPlate();
+      case 'deleteAll':
+        c.clearPlate();
+      case 'arrange':
+        c.arrange();
+      case 'orient':
+        await c.autoOrient();
+      case 'labels':
+        c.toggleLabels();
+      case 'expand':
+        setState(() => objectsExpanded = true);
+      case 'collapse':
+        setState(() => objectsExpanded = false);
+      case 'deletePlate':
+        c.removePlate();
+      case 'movePlate':
+        await _movePlate();
+      case 'primitive':
+        await _primitiveMenu(point);
+      case 'lock':
+        c.configurePlate(locked: !c.plateLocked);
+      case 'rename':
+        await _plateSettings(renameOnly: true);
+    }
+  }
+
+  Future<void> _primitiveMenu(Offset point) async {
+    final action = await showMenu<String>(
+      context: context,
+      position: _menuPosition(point),
+      items: [
+        const PopupMenuItem(value: 'back', child: Text('‹ Plattenmenü')),
+        const PopupMenuDivider(),
+        for (final entry in {
+          'cube': 'Quader',
+          'sphere': 'Kugel',
+          'cylinder': 'Zylinder',
+          'text': 'Text',
+        }.entries)
+          PopupMenuItem(value: entry.key, child: Text(entry.value)),
+      ],
+    );
+    if (!mounted || action == null || c.busy) return;
+    if (action == 'back') {
+      await _showPlateMenu(point);
+    } else {
+      await _geometry(action);
+    }
+  }
+
+  Future<void> _plateSettings({bool renameOnly = false}) async {
+    final plate = c.activePlate, revision = c.revision;
+    var name = c.plates[plate];
+    var locked = c.plateLocked;
+    String? error;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(
+            renameOnly ? 'Plattenname bearbeiten' : 'Platteneinstellungen',
+          ),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: name,
+                  onChanged: (value) => name = value,
+                  autofocus: renameOnly,
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                    labelText: 'Plattenname',
+                    errorText: error,
+                  ),
+                ),
+                if (!renameOnly)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Automatisches Anordnen und Ausrichten sperren',
+                    ),
+                    subtitle: const Text(
+                      'Manuelles Verschieben bleibt möglich.',
+                    ),
+                    value: locked,
+                    onChanged: (v) => set(() => locked = v),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (name.trim().isEmpty) {
+                  set(() => error = 'Bitte einen Namen eingeben.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Anwenden'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (apply == true &&
+        mounted &&
+        c.activePlate == plate &&
+        c.revision == revision) {
+      c.configurePlate(name: name, locked: locked);
+    }
+  }
+
+  Future<void> _movePlate() async {
+    final plate = c.activePlate, revision = c.revision;
+    final destination = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Druckplatte verschieben'),
+        children: [
+          for (var i = 0; i < c.plates.length; i++)
+            SimpleDialogOption(
+              onPressed: i == plate ? null : () => Navigator.pop(ctx, i),
+              child: Text(
+                'Position ${i + 1} · ${c.plates[i]}',
+                style: TextStyle(color: i == plate ? Colors.white38 : null),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (destination != null &&
+        mounted &&
+        c.activePlate == plate &&
+        c.revision == revision) {
+      c.movePlate(destination);
+    }
+  }
+
   Future<void> _layerRanges() async {
     final object = c.selection;
     if (object == null) return;
@@ -671,6 +1091,28 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Future<void> _geometry(String action) async {
+    if (action == 'paint') {
+      setState(() => transformTool = TransformTool.none);
+      c.configurePaint(tool: 'material', value: 1);
+      return;
+    }
+    if (action == 'volume') {
+      await _volumeDialog();
+      return;
+    }
+    if (action == 'advancedCut' || action == 'cut') {
+      setState(() => transformTool = TransformTool.none);
+      c.beginCut();
+      return;
+    }
+    if (action == 'adaptive') {
+      await _adaptiveDialog();
+      return;
+    }
+    if (action == 'simplify') {
+      await _simplifyDialog();
+      return;
+    }
     if (action == 'layers') {
       await _layerRanges();
       return;
@@ -825,25 +1267,33 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Future<void> _transform(String title, List<double> original) async {
-    final controllers = original
-        .map((v) => TextEditingController(text: v.toStringAsFixed(2)))
-        .toList();
+    final ids = c.selectedIds, revision = c.revision;
+    final group = ids.length > 1;
+    final inputs = original.map((v) => v.toStringAsFixed(2)).toList();
     String? error;
     final result = await showDialog<List<double>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(title),
+          title: Text(group ? "$title · ${ids.length} Objekte" : title),
           content: SizedBox(
             width: 370,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (group)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Relative Änderung um die gemeinsame Mitte, entlang der Druckerachsen.',
+                    ),
+                  ),
                 for (var i = 0; i < 3; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: TextField(
-                      controller: controllers[i],
+                    child: TextFormField(
+                      initialValue: inputs[i],
+                      onChanged: (value) => inputs[i] = value,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                         signed: true,
@@ -870,15 +1320,17 @@ class _StudioScreenState extends State<StudioScreen>
             ),
             FilledButton(
               onPressed: () {
-                final values = controllers
-                    .map((v) => double.tryParse(v.text.replaceAll(',', '.')))
+                final values = inputs
+                    .map((v) => double.tryParse(v.replaceAll(',', '.')))
                     .toList();
                 if (values.any(
                   (v) =>
                       v == null ||
                       !v.isFinite ||
                       v.abs() > 100000 ||
-                      (title == 'Skalieren' && v.abs() < .01),
+                      (title == 'Skalieren' &&
+                          (group ? v < 1 || v > 10000 : v.abs() < .01)) ||
+                      (group && title == 'Drehen' && v.abs() > 3600),
                 )) {
                   set(() => error = 'Bitte gültige Werte eingeben.');
                   return;
@@ -891,17 +1343,27 @@ class _StudioScreenState extends State<StudioScreen>
         ),
       ),
     );
-    if (result != null) {
-      if (title == 'Verschieben') {
+    if (result != null &&
+        mounted &&
+        c.revision == revision &&
+        setEquals(c.selectedIds, ids)) {
+      if (group) {
+        final tool = TransformTool.values.firstWhere((t) => t.label == title);
+        c.transformSelection(
+          ids,
+          tool,
+          tool == TransformTool.scale
+              ? result.map((v) => v / 100).toList()
+              : result,
+          revision,
+        );
+      } else if (title == 'Verschieben') {
         c.editObject(position: result);
       } else if (title == 'Drehen') {
         c.editObject(rotation: result);
       } else {
         c.editObject(scale: result.map((v) => v / 100).toList());
       }
-    }
-    for (final controller in controllers) {
-      controller.dispose();
     }
   }
 
@@ -1008,13 +1470,38 @@ class _StudioScreenState extends State<StudioScreen>
       const SizedBox(height: 24),
       Text('${c.plates.length} Druckplatten · ${c.objects.length} Objekte'),
       const SizedBox(height: 16),
+      Wrap(
+        spacing: 12,
+        children: [
+          OutlinedButton.icon(
+            onPressed: c.busy ? null : c.sliceAll,
+            icon: const Icon(Icons.layers),
+            label: const Text('Alle Platten slicen'),
+          ),
+          OutlinedButton.icon(
+            onPressed: c.busy || c.plateSlices.isEmpty ? null : _sharePlates,
+            icon: const Icon(Icons.ios_share),
+            label: const Text('Fertige Platten exportieren'),
+          ),
+          OutlinedButton(
+            onPressed: c.busy ? null : c.importUserPresets,
+            child: const Text('Benutzerprofile importieren'),
+          ),
+          OutlinedButton(
+            onPressed: c.busy || c.userPresets.isEmpty
+                ? null
+                : () async => share(await c.exportUserPresets()),
+            child: const Text('Benutzerprofile exportieren'),
+          ),
+        ],
+      ),
       for (var i = 0; i < c.plates.length; i++)
         Card(
           child: ExpansionTile(
             initiallyExpanded: true,
             title: Text(c.plates[i]),
             subtitle: Text(
-              '${c.objects.where((o) => o.plate == i).length} Objekte',
+              '${c.objects.where((o) => o.plate == i).length} Objekte${c.plateSlices.containsKey(i) ? ' · Druckdatei bereit' : ''}',
             ),
             children: [
               for (final o in c.objects.where((o) => o.plate == i))
@@ -1022,26 +1509,43 @@ class _StudioScreenState extends State<StudioScreen>
                   leading: const Icon(Icons.view_in_ar),
                   title: Text(o.name),
                   trailing: const Icon(Icons.edit_outlined),
-                  onTap: () {
-                    c.select(o.id);
-                    _objectProperties();
-                  },
+                  onTap: c.busy
+                      ? null
+                      : () {
+                          c.selectPlate(i);
+                          c.select(o.id);
+                          _objectProperties();
+                        },
                 ),
               OverflowBar(
                 children: [
                   TextButton(
-                    onPressed: () {
-                      c.selectPlate(i);
-                      c.setTab(0);
-                    },
+                    onPressed: c.busy
+                        ? null
+                        : () {
+                            c.selectPlate(i);
+                            c.setTab(0);
+                          },
                     child: const Text('Bearbeiten'),
                   ),
+                  if (c.plateSlices.containsKey(i))
+                    TextButton(
+                      onPressed: c.busy
+                          ? null
+                          : () {
+                              c.selectPlate(i);
+                              c.setTab(1);
+                            },
+                      child: const Text('Vorschau'),
+                    ),
                   if (c.plates.length > 1)
                     TextButton(
-                      onPressed: () {
-                        c.selectPlate(i);
-                        c.removePlate();
-                      },
+                      onPressed: c.busy
+                          ? null
+                          : () {
+                              c.selectPlate(i);
+                              c.removePlate();
+                            },
                       child: const Text('Platte entfernen'),
                     ),
                 ],
@@ -1100,7 +1604,9 @@ class _StudioScreenState extends State<StudioScreen>
       children: [
         if (c.busy)
           LinearProgressIndicator(
-            value: c.slicing && c.progress > 0 ? c.progress : null,
+            value: (c.slicing || c.orienting) && c.progress > 0
+                ? c.progress
+                : null,
             minHeight: 2,
           ),
         Row(

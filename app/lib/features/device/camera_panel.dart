@@ -6,7 +6,12 @@ import 'printer_controller.dart';
 
 class CameraPanel extends StatefulWidget {
   final PrinterController printer;
-  const CameraPanel({super.key, required this.printer});
+  final bool fullscreen;
+  const CameraPanel({
+    super.key,
+    required this.printer,
+    this.fullscreen = false,
+  });
   @override
   State<CameraPanel> createState() => _CameraPanelState();
 }
@@ -15,6 +20,7 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
   bool playing = false;
   String mode = 'auto';
   int revision = 0;
+  String? diagnostics;
   MethodChannel? channel;
   @override
   void initState() {
@@ -62,6 +68,38 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
               const SizedBox(width: 8),
               const Text('Kamera', style: TextStyle(fontSize: 18)),
               const Spacer(),
+              IconButton(
+                tooltip: widget.fullscreen ? 'Vollbild schließen' : 'Vollbild',
+                icon: Icon(
+                  widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                ),
+                onPressed: () async {
+                  await stopNative();
+                  if (!context.mounted) return;
+                  stop();
+                  if (widget.fullscreen) {
+                    Navigator.pop(context);
+                    return;
+                  }
+                  await Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        body: SafeArea(
+                          child: ListView(
+                            children: [
+                              CameraPanel(
+                                printer: widget.printer,
+                                fullscreen: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
               DropdownButton<String>(
                 value: mode,
                 items: const [
@@ -99,15 +137,75 @@ class _CameraPanelState extends State<CameraPanel> with WidgetsBindingObserver {
                   ),
           ),
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in [
+                ('cameraRecord', 'Aufnahme'),
+                ('cameraTimelapse', 'Zeitraffer'),
+              ])
+                PopupMenuButton<bool>(
+                  enabled: widget.printer.connected && !widget.printer.busy,
+                  tooltip: '${item.$2} am Drucker einstellen',
+                  onSelected: (v) =>
+                      widget.printer.control({'action': item.$1, 'enabled': v}),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: true,
+                      child: Text('${item.$2} aktivieren'),
+                    ),
+                    PopupMenuItem(
+                      value: false,
+                      child: Text('${item.$2} deaktivieren'),
+                    ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text('${item.$2} am Drucker'),
+                  ),
+                ),
+              TextButton(
+                onPressed: !playing
+                    ? null
+                    : () async {
+                        try {
+                          final data = await channel
+                              ?.invokeMapMethod<String, dynamic>('diagnostics');
+                          if (mounted) {
+                            setState(
+                              () => diagnostics =
+                                  '${data?['width'] ?? 0} × ${data?['height'] ?? 0} · ${data?['framesAccepted'] ?? 0} Bilder empfangen',
+                            );
+                          }
+                        } on PlatformException {
+                          if (mounted) {
+                            setState(
+                              () => diagnostics = 'Kamera nicht erreichbar.',
+                            );
+                          }
+                        }
+                      },
+                child: const Text('Verbindungsinfo'),
+              ),
+            ],
+          ),
+          const Text(
+            'Aufnahmen werden auf dem Drucker gespeichert. Verfügbarkeit und Zeitraffer hängen von Modell, Speicherkarte und Druckauftrag ab.',
+            style: TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          if (diagnostics != null) Text(diagnostics!),
           Row(
             children: [
               FilledButton.icon(
-                onPressed: () => playing
-                    ? stop()
-                    : setState(() {
-                        playing = true;
-                        revision++;
-                      }),
+                onPressed: !widget.printer.connected
+                    ? null
+                    : () => playing
+                          ? stop()
+                          : setState(() {
+                              playing = true;
+                              revision++;
+                            }),
                 icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                 label: Text(playing ? 'Kamera stoppen' : 'Livebild starten'),
               ),

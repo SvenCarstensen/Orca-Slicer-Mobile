@@ -1,4 +1,5 @@
 #include "BambuBridge.h"
+#include "ModelEditing.hpp"
 #include "libslic3r/pchheader.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Print.hpp"
@@ -21,6 +22,7 @@ extern std::mutex bs_engine_mutex;
 extern thread_local std::string bs_latest_error;
 extern void bs_init_printer_config(DynamicPrintConfig&);
 extern void bs_apply_layer_ranges(ModelObject&,const nlohmann::json&);
+extern void bs_apply_layer_profile(ModelObject&,const nlohmann::json&);
 struct BSJob {
     std::atomic<float> progress{0};
     std::atomic<bool> cancelled{false};
@@ -53,7 +55,9 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
         Model model;
         auto parts=options.value("objects", nlohmann::json::array({{{"start",0},{"count",triangle_count},{"name","iPad model"},{"filament",1}}}));
         if(parts.empty()) throw std::runtime_error("No printable objects");
-        for(const auto& part:parts) {
+        std::map<std::string,ModelObject*> roots;
+        for(int pass=0;pass<2;++pass) for(const auto& part:parts) {
+            if(part.contains("parentId") != bool(pass))continue;
             size_t start=part.at("start"), count=part.at("count");
             if(count==0 || start>triangle_count || count>triangle_count-start) throw std::runtime_error("Invalid object range");
             indexed_triangle_set its;
@@ -67,13 +71,7 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
                 its.indices.emplace_back(int(t*3),int(t*3+1),int(t*3+2));
             }
             its_merge_vertices(its);
-            auto name=part.value("name", "Object");
-            auto* object=model.add_object(name.c_str(), "model.stl", TriangleMesh(std::move(its)));
-            object->add_instance();
-            if(part.contains("layerRanges"))bs_apply_layer_ranges(*object,part["layerRanges"]);
-            if(part.contains("settings")) for(auto it=part["settings"].begin();it!=part["settings"].end();++it)
-                object->config.set_key_value(it.key(), [&] { DynamicPrintConfig c; c.set_deserialize_strict(it.key(),it.value().get<std::string>()); return c.option(it.key())->clone(); }());
-            object->config.set_key_value("extruder",new ConfigOptionInt(part.value("filament",1)));
+            bs_add_scene_volume(model,TriangleMesh(std::move(its)),part,roots);
         }
 
         // apply() creates options through their definitions, retaining enum maps.

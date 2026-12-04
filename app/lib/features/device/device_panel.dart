@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'camera_panel.dart';
+import 'ams_controls.dart';
 import 'device_controls.dart';
 import 'cloud_panel.dart';
 import '../../domain/print_settings.dart';
@@ -67,6 +68,10 @@ class _DevicePanelState extends State<DevicePanel> {
             ),
             CloudPanel(
               cloud: widget.studio.cloud,
+              printerModel: widget.studio.printer.label,
+              onPrint: widget.studio.printPackage == null || widget.studio.busy
+                  ? null
+                  : (device) => _sendCloud(device),
               onUseLan: (device) {
                 serial.text = '${device['dev_id'] ?? ''}';
                 code.text = '${device['access_code'] ?? ''}';
@@ -246,33 +251,7 @@ class _DevicePanelState extends State<DevicePanel> {
                 'AMS',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              if (c.trays.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('Noch keine AMS-Daten vom Drucker empfangen.'),
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final tray in c.trays)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${tray['label']}'),
-                            const SizedBox(height: 8),
-                            Text('${tray['tray_type'] ?? 'Leer / unbekannt'}'),
-                            if (tray['remain'] != null)
-                              Text('${tray['remain']} % verbleibend'),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              AmsControls(printer: c),
               const SizedBox(height: 24),
               const Text(
                 'Aktuelle Druckplatte',
@@ -474,5 +453,120 @@ class _DevicePanelState extends State<DevicePanel> {
         leveling: leveling,
       );
     }
+  }
+
+  Future<void> _sendCloud(Map<String, dynamic> device) async {
+    final studio = widget.studio, cloud = studio.cloud;
+    final path = studio.printPackage, profile = studio.printer;
+    final name = studio.projectName, revision = studio.revision;
+    if (path == null || cloud.printBlockReason(device, profile.label) != null) {
+      return;
+    }
+    final filaments = List<String>.of(studio.filamentNames);
+    final slots = List<int>.filled(filaments.length, -1),
+        trays = cloud.trays('${device['dev_id']}');
+    bool leveling = true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Über Bambu Cloud drucken'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${device['name'] ?? device['dev_product_name']}\n${device['dev_id']}\n${profile.presetName}\n$name · ${studio.processName}',
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < slots.length; i++)
+                    DropdownButtonFormField<int>(
+                      initialValue: slots[i],
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Filament ${i + 1}: ${filaments[i]}',
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: -1,
+                          child: Text('Externe Spule'),
+                        ),
+                        for (final tray in trays)
+                          DropdownMenuItem(
+                            value: tray['slot'] as int,
+                            child: Text(
+                              '${tray['label']} · ${tray['tray_type'] ?? 'Unbekannt'}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => set(() => slots[i] = v ?? -1),
+                    ),
+                  CheckboxListTile(
+                    value: leveling,
+                    onChanged: (v) => set(() => leveling = v ?? true),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Druckbett nivellieren'),
+                  ),
+                  const Text(
+                    'Das vollständige 3MF-Druckpaket wird in die Bambu-Cloud hochgeladen. Der ausgewählte Drucker erhält anschließend den Druckstart. Druckbett freiräumen und Filament sowie Düse prüfen.',
+                  ),
+                  if (slots.length > 1 && slots.any((s) => s < 0))
+                    const Text(
+                      'Ordne bei mehreren Filamenten jede Quelle einem AMS-Slot zu.',
+                      style: TextStyle(color: Colors.orangeAccent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Zurück'),
+            ),
+            FilledButton(
+              onPressed: slots.length > 1 && slots.any((s) => s < 0)
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('Hochladen und Druck starten'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    if (studio.printPackage != path ||
+        studio.revision != revision ||
+        studio.printer != profile ||
+        studio.busy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Das Projekt hat sich geändert. Bitte den Druckdialog erneut öffnen.',
+          ),
+        ),
+      );
+      return;
+    }
+    await cloud.sendPrint(
+      path: path,
+      name: name,
+      device: device,
+      printerModel: profile.label,
+      amsMapping: slots.every((s) => s < 0) ? [] : slots,
+      leveling: leveling,
+      bedType: switch (studio.setting('curr_bed_type')) {
+        'SuperTack Plate' => 'supertack_plate',
+        'Cool Plate' => 'cool_plate',
+        'Engineering Plate' => 'eng_plate',
+        'High Temp Plate' => 'hot_plate',
+        'Textured PEI Plate' => 'textured_plate',
+        '3D Effect Plate' => '3d_effect_plate',
+        _ => 'auto',
+      },
+    );
   }
 }
