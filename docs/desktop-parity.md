@@ -4,7 +4,13 @@ The current engine is **OrcaSlicer 2.5.3**. The comparison below is the historic
 
 The comparison examined actual menus and implementations in `Vendor/BambuStudio/src/slic3r/GUI/GUI_Factories.cpp`, `Plater.cpp`, `Gizmos/`, `GLCanvas3D.cpp`, `Calibration*`, `AMS*`, `MultiMachine*`, `libslic3r/Model`, `Slicing`, `Preset`, and the iPad bridges in `Core/`. A settings field or printer preset alone is not evidence of a complete workflow or hardware approval.
 
-## Orca migration validation — December 5, 2026
+## Cloud print removal — December 5, 2026
+
+Build 0.4.0 (7) removes Bambu Cloud upload/start, certificate installation, signing-key import/storage APIs and the app-owned native print/signing implementation. Cloud account status/history and LAN printing remain. Legacy signing and pending-job Keychain entries are removed on launch without deleting the account session. Current tests replace the retired signing/dispatch suite with native rejection of the old operations, absence of cloud-print UI, and credential-migration checks.
+
+Validation for this change: 73 Flutter unit/widget tests and static analysis pass; eight focused iPad Simulator integration tests pass (removed native operations, LAN MQTT/FTPS/start, camera streams, account Keychain, screenshot workflow), with interactive account login deliberately skipped. A native XCTest verifies that cleanup is idempotent and preserves the account session while deleting only legacy signing/job records. Simulator and device networking libraries rebuild without cloud-print/signing objects. No physical printer or production account was used.
+
+## Orca migration validation — December 5, 2026 (build 6 baseline)
 
 The active engine is the pinned OrcaSlicer 2.5.3 source. All 1,201 registered upstream printer/nozzle presets are included, plus eight H3C/P3C presets from the retained Bambu source. The catalog has 3,313 process and 7,952 filament presets, loaded by manufacturer. A searchable selector replaces the short Bambu-only list. Bed geometry and physical G-code origins follow each machine profile; non-Bambu machines export G-code, while Bambu profiles retain package creation and Open Bamboo Networking.
 
@@ -50,7 +56,7 @@ Clipboard exchange is app-local. User presets are bound to printer/nozzle preset
 | LAN devices | OBN MQTT/TLS, status, temperature/fan/light/speed, FTPS list/upload/start, AMS controls, drying for AMS 2 Pro/HT | Hardware validation pending; filament change addresses 0–15/slots 0–3; drying uses reported AMS IDs including HT 128 and firmware permission; no rack/separate dryers, start-during-print drying, automatic material mapping, file download/delete, firmware management, discovery UI |
 | Camera | LAN MJPEG/RTSPS, full screen, diagnostics, printer recording/timelapse commands | No signed cloud live view, local iPad recording, media management; model/firmware/card validation pending |
 | Calibration | Dimensional cube, internal bed/vibration/noise commands | Flow/pressure-advance test series, evaluation, per-material persistence, device-specific assistants |
-| Cloud/MakerWorld | Sign-in, secure session, account devices, telemetry, paginated/filterable print history, prepared upload/start | Officially usable mobile print identity/API and real-account tests missing; history uses OBN's existing HTTP contract and may be rejected server-side; no MakerWorld, remote camera, account presets/projects, fleet management; partner response pending |
+| Cloud/MakerWorld | Sign-in, secure session, account devices, telemetry, paginated/filterable print history | Cloud print upload/start removed in build 7; real-account tests pending; history uses OBN's existing HTTP contract and may be rejected server-side; no MakerWorld, remote camera, account presets/projects or fleet management |
 | Android | Reusable Dart domain and Flutter UI | NDK, GPU/camera/login adapters, Keystore, sharing, device tests; iOS code is not a finished Android app |
 
 Local model/project/preview/calibration work does not depend on the partnership reply. Each remaining area needs real data models, native integrations, and tests; disabled menu items would not establish feature parity.
@@ -65,7 +71,7 @@ Volumes appear under their parent, remain independently transformable, and move/
 
 AMS changes require a confirmed target temperature and optional extruder. Active printing blocks load/unload, RFID reread, and reader settings. Device responses are shown separately from “sent”. Recording and timelapse store on the printer. History retrieves 20 jobs per page, keeps the previous page after errors, and does not use print-signing keys. Real device/account checks remain pending.
 
-Tests include `app/test/model_editing_test.dart`, `app/integration_test/model_editing_test.dart`, history cases in `app/test/cloud_print_test.dart`, and native brush tests in `app/ios/RunnerTests/RunnerTests.swift`. Integration checks read saved projects with the original Bambu 3MF reader without the iPad extension, inspect actual sliced filament changes/local infill/holes/cut parts, and generate network commands without connecting to a printer.
+Tests include `app/test/model_editing_test.dart`, `app/integration_test/model_editing_test.dart`, history cases in `app/test/cloud_history_test.dart`, and native brush tests in `app/ios/RunnerTests/RunnerTests.swift`. Integration checks read saved projects with the original Bambu 3MF reader without the iPad extension, inspect actual sliced filament changes/local infill/holes/cut parts, and generate network commands without connecting to a printer.
 
 ### AMS drying and dovetails
 

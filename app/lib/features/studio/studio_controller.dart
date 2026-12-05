@@ -491,7 +491,6 @@ class StudioController extends ChangeNotifier {
     busy = true;
     try {
       await cloud.restore();
-      await cloud.restorePrintSettings();
       catalog = await PresetCatalog.load();
       await _loadProfile();
       if (Platform.isIOS || Platform.isAndroid) {

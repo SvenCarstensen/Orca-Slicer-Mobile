@@ -2,7 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'documentation_screenshots_test.dart' as documentation;
 import 'catalog_test.dart' as catalog;
-import 'cloud_print_test.dart' as cloud_print;
+import 'cloud_read_only_test.dart' as cloud_read_only;
 import 'slicing_test.dart' as slicing;
 import 'geometry_test.dart' as geometry;
 import 'orientation_test.dart' as orientation;
@@ -21,7 +21,7 @@ import 'cloud_ui_test.dart' as cloud_ui;
 
 void main() {
   group('catalog', catalog.main);
-  group('cloud_print', cloud_print.main);
+  group('cloud_read_only', cloud_read_only.main);
   group('slicing', slicing.main);
   group('geometry', geometry.main);
   group('orientation', orientation.main);

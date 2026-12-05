@@ -12,6 +12,7 @@ final class MobileServices: NSObject {
         channel = FlutterMethodChannel(name: "plate_studio/mobile", binaryMessenger: messenger)
         self.presenter = presenter
         super.init()
+        Self.removeLegacyCloudPrintData()
         channel.setMethodCallHandler { [weak self] call, result in
             guard let self else { return }
             switch call.method {
@@ -29,8 +30,10 @@ final class MobileServices: NSObject {
                 host.present(UINavigationController(rootViewController: controller), animated: true)
             case "cloudFinish":
                 self.login?.finish(call.arguments as? String); result(nil)
-            case "secureRead", "secureWrite", "secureDelete", "signingRead", "signingWrite", "signingDelete", "cloudJobRead", "cloudJobWrite", "cloudJobDelete":
-                let account = call.method.hasPrefix("signing") ? "signing" : call.method.hasPrefix("cloudJob") ? "pending-job" : "session"
+            case "secureRead", "secureWrite", "secureDelete":
+                // Retry cleanup after an unlocked foreground launch. Account login stays intact.
+                Self.removeLegacyCloudPrintData()
+                let account = "session"
                 var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "org.community.plateStudio.cloud", kSecAttrAccount as String: account]
                 if call.method.hasSuffix("Read") {
                     query[kSecReturnData as String] = true
@@ -53,6 +56,15 @@ final class MobileServices: NSObject {
                 }
             default: result(FlutterMethodNotImplemented)
             }
+        }
+    }
+    // Migration from builds that allowed importing cloud-print signing credentials.
+    // Keep retrying if Keychain is temporarily unavailable; never expose or reuse them.
+    static func removeLegacyCloudPrintData(service: String = "org.community.plateStudio.cloud") {
+        for account in ["signing", "pending-job"] {
+            let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service, kSecAttrAccount as String: account]
+            SecItemDelete(query as CFDictionary)
         }
     }
 }

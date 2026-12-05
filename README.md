@@ -59,7 +59,7 @@ Six genuine captures of Orca Slicer Mobile 0.4.0 running in the **13-inch iPad P
 | LAN and AMS | Open Bamboo Networking MQTT/TLS, status, temperatures, fans, lights, speed, pause/resume/cancel; FTPS upload/start; AMS mapping, load/unload, RFID, spool options | Checked against local test servers; physical printer/firmware tests pending. One active connection, manual IP/serial; no file download/deletion |
 | AMS drying | Detected AMS 2 Pro and AMS HT; temperature, humidity, time remaining, blocking reasons; start/stop gated by firmware telemetry | Offline validation only, no real heating test. No start during printing, rack/multizone dryers, or humidity-controlled programs |
 | Camera | LAN MJPEG and RTSPS/H.264; full screen and reception diagnostics; printer recording/timelapse controls | Local test streams checked; physical cameras/firmware pending. No cloud live camera, local iPad recording, or media management |
-| Cloud | Global/China web sign-in, token refresh, iOS Keychain, account devices, telemetry, print history; prepared upload/start code | **Cloud printing is not currently available:** an officially accepted mobile print identity/API is missing. Real account/cloud tests pending; no MakerWorld/preset synchronization |
+| Cloud | Global/China web sign-in, token refresh, iOS Keychain, account devices, telemetry, print history | **Cloud printing has been removed.** Print transfer/start use LAN through Open Bamboo Networking. Real account/cloud tests pending; no MakerWorld/preset synchronization |
 | Calibration | Dimensional cube; commands for internal bed, vibration, motor noise calibration | Commands checked offline; flow/pressure-advance test series and other device-specific assistants missing |
 | Android | Reusable Flutter UI, Dart domain, native C ABI | NDK build, GPU/camera/login adapters, Keystore, device testing not implemented |
 
@@ -69,11 +69,11 @@ Current resource limits: 600,000 triangles per project, import files up to 100 M
 
 Details: [Desktop parity and validation](docs/desktop-parity.md) · [User guide and workflows](docs/user-guide.md).
 
-## Cloud printing and the Bambu Lab inquiry
+## Printer communication
 
-Cloud sign-in and cloud print authorization are separate operations. An account token alone is insufficient for the implemented signed print-start flow. The code can validate a slicer certificate, private key, and revocation list, but contains **no production private slicer keys** and supplies no officially approved mobile cloud-print identity.
+Bambu Cloud print upload and print start were removed at the maintainer's request on December 5, 2026. The app no longer imports slicer certificates/private keys, installs cloud-print certificates on printers, or sends cloud print jobs. Updating from an earlier build removes the retired feature's signing credentials and pending-job record from the app's Keychain entries; original files selected by the user are untouched.
 
-A partnership inquiry for an official cloud interface for this free iPad app and the planned Android version has been sent to Bambu Lab; a response is pending. Until this is resolved, cloud printing is not advertised as available. Local model editing, slicing, and the LAN implementation do not require this cloud identity.
+Optional cloud sign-in, linked-printer status and print history remain. Printing uses the local LAN connection through Open Bamboo Networking; non-Bambu printers use G-code export. Local model editing, slicing and preview work without a cloud account.
 
 ## Technical architecture
 
@@ -127,7 +127,7 @@ After changes to `Core/`, rebuild and package the native libraries. Run Flutter/
 
 ## Validation
 
-The Orca migration passes **79 Flutter unit/widget tests** and static analysis. Every one of the **1,209 printer/nozzle presets** loads in the native engine and produces actual G-code for a small test model. Native regression checks cover geometry, painting, modifier volumes, cut connectors, transforms, adaptive layers, multi-material 3MF, preview, offline MQTT/FTPS, both camera protocols and Keychain. Seven Bambu print packages also pass ZIP/metadata/checksum validation. The standalone cloud protocol/crypto suite passes **130 checks**. Official web-login interaction is excluded from unattended tests; no real cloud account, printer or AMS is used.
+The Orca migration passes **73 Flutter unit/widget tests** and static analysis. Every one of the **1,209 printer/nozzle presets** loads in the native engine and produces actual G-code for a small test model. Native regression checks cover geometry, painting, modifier volumes, cut connectors, transforms, adaptive layers, multi-material 3MF, preview, offline MQTT/FTPS, both camera protocols and Keychain. Seven Bambu print packages also pass ZIP/metadata/checksum validation. The retired cloud-print implementation and its signing/dispatch test suite have been removed. Eight focused simulator integration checks pass for the removal and retained LAN/camera/account features, along with a native Keychain cleanup test that preserves account sessions. Official web-login interaction is excluded from unattended tests; no real cloud account, printer or AMS is used.
 
 All **19 native UIKit/Metal tests** pass, including touch/Pencil handles and polygon bed rendering/hit testing. The native engine and networking libraries build for simulator and device arm64. Current validation and the earlier Bambu-engine test history are recorded in [desktop parity](docs/desktop-parity.md). No physical-printer compatibility claim is made.
 
@@ -135,9 +135,8 @@ All **19 native UIKit/Metal tests** pass, including touch/Pencil handles and pol
 cd app
 flutter analyze
 flutter test
-python3 ../scripts/test_cloud_network.py
-flutter test integration_test/orca_regression_test.dart --dart-define=ALL_PRINTER_PROFILES=true --dart-define-from-file=../Build/cloud-tests/dart-defines.json -d <iPad-Simulator-ID>
-xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -destination 'platform=iOS Simulator,id=<iPad-Simulator-ID>' -parallel-testing-enabled NO -only-testing:RunnerTests CODE_SIGNING_ALLOWED=NO
+flutter test integration_test/orca_regression_test.dart --dart-define=ALL_PRINTER_PROFILES=true -d <iPad-Simulator-ID>
+xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -destination 'platform=iOS Simulator,id=<iPad-Simulator-ID>' -parallel-testing-enabled NO -only-testing:RunnerTests
 ```
 
 Automated network checks use local test servers or simulated telemetry. They do not sign in to a real Bambu account or trigger physical prints/heating. The explicitly identified test key pair in `app/integration_test/network_fixture.dart` belongs only to the local test printer and is not a trust anchor for the production app.

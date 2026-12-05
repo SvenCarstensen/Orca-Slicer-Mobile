@@ -4,15 +4,7 @@ import 'cloud_controller.dart';
 class CloudPanel extends StatelessWidget {
   final CloudController cloud;
   final void Function(Map<String, dynamic>) onUseLan;
-  final void Function(Map<String, dynamic>)? onPrint;
-  final String printerModel;
-  const CloudPanel({
-    super.key,
-    required this.cloud,
-    required this.onUseLan,
-    this.onPrint,
-    this.printerModel = '',
-  });
+  const CloudPanel({super.key, required this.cloud, required this.onUseLan});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: cloud,
@@ -33,55 +25,6 @@ class CloudPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Set up cloud printing'),
-              subtitle: Text(
-                cloud.signingReady
-                    ? 'Slicer files checked locally'
-                    : 'Slicer certificate and signing key required',
-              ),
-              children: [
-                const Text(
-                  'Import slicer_cert.pem, slicer_key.pem, and slicer_crl.pem together. The files are stored in the keychain on this iPad. No Bambu slicer credentials are included.',
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Local validation checks the format and key match. The cloud service decides whether to accept the certificate for cloud printing when a job is sent.',
-                ),
-                if (cloud.signingStatus['expires'] != null)
-                  Text(
-                    'Certificate valid until ${cloud.signingStatus['expires']}',
-                  ),
-                if (cloud.signingStatus['reason'] != null)
-                  Text(
-                    '${cloud.signingStatus['reason']}',
-                    style: const TextStyle(color: Colors.orangeAccent),
-                  ),
-                for (final warning
-                    in cloud.signingStatus['warnings'] as List? ?? [])
-                  Text(
-                    '$warning',
-                    style: const TextStyle(color: Colors.orangeAccent),
-                  ),
-                Wrap(
-                  spacing: 12,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: cloud.busy ? null : cloud.importSigningFiles,
-                      icon: const Icon(Icons.key),
-                      label: const Text('Import slicer files'),
-                    ),
-                    TextButton(
-                      onPressed: cloud.busy || cloud.signingStatus.isEmpty
-                          ? null
-                          : cloud.removeSigning,
-                      child: const Text('Remove slicer files'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
             if (!cloud.loggedIn) ...[
               const Text(
                 'Sign in directly with Bambu Lab. Your session is stored in the keychain on this iPad.',
@@ -134,10 +77,6 @@ class CloudPanel extends StatelessWidget {
                   builder: (_) {
                     final id = device['dev_id'] as String? ?? '';
                     final telemetry = cloud.telemetry(id);
-                    final blocked = cloud.printBlockReason(
-                      device,
-                      printerModel,
-                    );
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Column(
@@ -165,31 +104,12 @@ class CloudPanel extends StatelessWidget {
                             spacing: 12,
                             runSpacing: 8,
                             children: [
-                              FilledButton.icon(
-                                onPressed:
-                                    cloud.busy ||
-                                        blocked != null ||
-                                        onPrint == null
-                                    ? null
-                                    : () => onPrint!(device),
-                                icon: const Icon(Icons.cloud_upload_outlined),
-                                label: const Text('Print via cloud'),
-                              ),
                               TextButton(
                                 onPressed: () => onUseLan(device),
                                 child: const Text('Use LAN credentials'),
                               ),
                             ],
                           ),
-                          if (blocked != null || onPrint == null)
-                            Text(
-                              blocked ??
-                                  'Slice a build plate in “Prepare” first.',
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 12,
-                              ),
-                            ),
                         ],
                       ),
                     );
@@ -293,33 +213,11 @@ class CloudPanel extends StatelessWidget {
                 ],
               ),
               const Text(
-                'Cloud printing uploads the print file to Bambu. Live camera viewing still uses the LAN connection.',
+                'Use the LAN connection for print transfer and live camera viewing.',
                 style: TextStyle(color: Colors.white60),
               ),
             ],
-            if (cloud.printing) ...[
-              const SizedBox(height: 12),
-              Text(cloud.transferLabel),
-              LinearProgressIndicator(
-                value: (cloud.transfer['progress'] as num?)?.toDouble(),
-              ),
-              TextButton(
-                onPressed: cloud.cancelPrint,
-                child: const Text('Cancel transfer'),
-              ),
-            ] else if (cloud.busy)
-              const LinearProgressIndicator(),
-            if (!cloud.printing && cloud.pendingPrint != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                cloud.printMessage ??
-                    'Check the last cloud job “${cloud.pendingPrint!['name']}” on printer ${cloud.pendingPrint!['deviceId']}. Sending again may start another print.',
-              ),
-              TextButton(
-                onPressed: cloud.busy ? null : cloud.acknowledgePrint,
-                child: const Text('Printer status checked'),
-              ),
-            ],
+            if (cloud.busy) const LinearProgressIndicator(),
             if (cloud.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

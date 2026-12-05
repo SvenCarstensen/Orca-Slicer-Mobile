@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:file_selector/file_selector.dart';
 import '../../services/workspace_engine.dart';
 
 typedef CloudCall = Future<Map<String, dynamic>> Function(Map<String, Object?>);
@@ -45,27 +44,6 @@ class CloudController extends ChangeNotifier {
   String? error;
   bool busy = false, _disposed = false, _polling = false, _foreground = true;
   Timer? _timer;
-  Map<String, dynamic> signingStatus = {};
-  Map<String, dynamic>? pendingPrint;
-  bool printing = false, _cancelPrint = false;
-  String? _jobId;
-  String? printMessage;
-  bool get signingReady => signingStatus['ready'] == true;
-  Map get transfer => state['transfer'] as Map? ?? {};
-  String get transferLabel => switch (transfer['stage']) {
-    'checking' => 'Checking printer and print package …',
-    'project' => 'Creating cloud project …',
-    'printerCertificate' => 'Confirming slicer certificate on the printer …',
-    'configUpload' => 'Uploading project information …',
-    'processing' => 'Cloud is processing the project …',
-    'modelUpload' => 'Uploading print file …',
-    'dispatching' => 'Sending print start to the cloud …',
-    'submitted' => 'Cloud job accepted',
-    'unknown' => 'Check printer status',
-    'cancelled' => 'Transfer cancelled',
-    'failed' => 'Cloud transfer failed',
-    _ => 'Preparing cloud transfer …',
-  };
   bool get loggedIn => _session != null;
   String get name =>
       (_session?['profile'] as Map?)?['name'] as String? ?? 'Bambu account';
@@ -99,247 +77,9 @@ class CloudController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> restorePrintSettings() async {
-    try {
-      final saved = await mobile.invokeMethod<String>('cloudJobRead');
-      if (saved != null) {
-        pendingPrint = jsonDecode(saved) as Map<String, dynamic>;
-      }
-      await _checkSigning();
-    } on MissingPluginException {
-      // Future platform adapters expose the same secure-storage contract.
-    } catch (_) {
-      signingStatus = {
-        'ready': false,
-        'reason': 'Cloud print data could not be read.',
-      };
-    }
-    notifyListeners();
-  }
-
-  Future<Map<String, dynamic>> _readSigning() async {
-    final saved = await mobile.invokeMethod<String>('signingRead');
-    if (saved == null) {
-      throw StateError('Import the three slicer PEM files first.');
-    }
-    return jsonDecode(saved) as Map<String, dynamic>;
-  }
-
-  Future<void> _checkSigning() async {
-    final saved = await mobile.invokeMethod<String>('signingRead');
-    signingStatus = saved == null
-        ? {'ready': false}
-        : await call({
-            'operation': 'validateSigning',
-            'signing': jsonDecode(saved),
-          });
-  }
-
-  Future<void> importSigningFiles() => _run(() async {
-    final files = await openFiles(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'Slicer PEM files',
-          extensions: ['pem'],
-          uniformTypeIdentifiers: ['public.data'],
-        ),
-      ],
-    );
-    if (files.isEmpty) return;
-    await storeSigningFiles(files);
-  });
-  // Kept separate from the picker so validation and atomic replacement can be tested.
-  Future<void> storeSigningFiles(List<XFile> files) async {
-    const names = {
-      'slicer_cert.pem': 'certificate',
-      'slicer_key.pem': 'privateKey',
-      'slicer_crl.pem': 'crl',
-    };
-    if (files.length != 3 ||
-        files.map((f) => f.name).toSet().length != 3 ||
-        files.any((f) => !names.containsKey(f.name))) {
-      throw StateError(
-        'Select slicer_cert.pem, slicer_key.pem, and slicer_crl.pem together.',
-      );
-    }
-    final pem = <String, String>{};
-    for (final file in files) {
-      if (await file.length() > 256 * 1024) {
-        throw StateError('Each PEM file must not exceed 256 KB.');
-      }
-      pem[names[file.name]!] = await file.readAsString();
-    }
-    final report = await call({'operation': 'validateSigning', 'signing': pem});
-    if (report['ready'] != true) {
-      throw StateError('${report['reason'] ?? 'Invalid slicer files.'}');
-    }
-    await mobile.invokeMethod<void>('signingWrite', jsonEncode(pem));
-    signingStatus = report;
-    notifyListeners();
-  }
-
-  Future<void> removeSigning() => _run(() async {
-    await mobile.invokeMethod<void>('signingDelete');
-    signingStatus = {};
-  });
-
   Map<String, dynamic> telemetry(String id) => Map<String, dynamic>.from(
     ((state['devices'] as Map?)?[id] as Map?)?['print'] as Map? ?? {},
   );
-  List<Map<String, dynamic>> trays(String id) {
-    final result = <Map<String, dynamic>>[];
-    for (final unit in (telemetry(id)['ams'] as Map?)?['ams'] as List? ?? []) {
-      for (final tray in unit['tray'] as List? ?? []) {
-        final a = int.tryParse('${unit['id']}'),
-            t = int.tryParse('${tray['id']}');
-        if (a == null || t == null || a < 0 || t < 0 || t > 3) continue;
-        result.add({
-          ...Map<String, dynamic>.from(tray as Map),
-          'slot': a * 4 + t,
-          'label': 'AMS ${a + 1} · ${t + 1}',
-        });
-      }
-    }
-    return result;
-  }
-
-  static String normalizedModel(String name) {
-    var value = name
-        .toUpperCase()
-        .replaceAll(RegExp('[^A-Z0-9]'), '')
-        .replaceFirst(RegExp('^BAMBULAB'), '');
-    if (value == 'X1CARBON') value = 'X1C';
-    return value;
-  }
-
-  bool deviceRunning(String id) => [
-    'RUNNING',
-    'PAUSE',
-    'PREPARE',
-    'SLICING',
-  ].contains(telemetry(id)['gcode_state']);
-  String? printBlockReason(Map<String, dynamic> device, String model) {
-    if (!loggedIn) return 'Sign in with Bambu Lab first.';
-    if (!signingReady) {
-      return 'Slicer certificate and signing key are missing or invalid.';
-    }
-    if (pendingPrint != null) {
-      return 'Check the status of the last cloud job first.';
-    }
-    if (device['online'] != true) return 'The cloud printer is offline.';
-    if (normalizedModel('${device['dev_product_name'] ?? ''}') !=
-        normalizedModel(model)) {
-      return 'The print profile does not match this cloud printer.';
-    }
-    if (deviceRunning('${device['dev_id']}')) {
-      return 'The printer already has an active job.';
-    }
-    return null;
-  }
-
-  Future<void> sendPrint({
-    required String path,
-    required String name,
-    required Map<String, dynamic> device,
-    required String printerModel,
-    required List<int> amsMapping,
-    required bool leveling,
-    String bedType = 'auto',
-  }) => _run(() async {
-    final reason = printBlockReason(device, printerModel);
-    if (reason != null) throw StateError(reason);
-    printing = true;
-    _cancelPrint = false;
-    printMessage = null;
-    state.remove('transfer');
-    _jobId =
-        '${DateTime.now().microsecondsSinceEpoch}-${math.Random.secure().nextInt(1 << 32)}';
-    final jobId = _jobId!;
-    Timer? transferPoll;
-    try {
-      await _refreshSession();
-      final signing = await _readSigning();
-      signingStatus = await call({
-        'operation': 'validateSigning',
-        'signing': signing,
-      });
-      if (!signingReady) throw StateError('${signingStatus['reason']}');
-      if (amsMapping.any((s) => s < 0)) {
-        throw StateError('Assign every project filament to an AMS source.');
-      }
-      if (_cancelPrint || !_foreground || _disposed) return;
-      // Journal BEFORE dispatch. A crash/background suspension cannot silently
-      // turn an uncertain start into a new print on the next launch.
-      pendingPrint = {
-        'deviceId': device['dev_id'],
-        'name': name,
-        'outcome': 'unknown',
-      };
-      await mobile.invokeMethod<void>(
-        'cloudJobWrite',
-        jsonEncode(pendingPrint),
-      );
-      if (_cancelPrint || !_foreground || _disposed) {
-        await acknowledgePrint();
-        return;
-      }
-      transferPoll = Timer.periodic(
-        const Duration(milliseconds: 500),
-        (_) => poll(),
-      );
-      notifyListeners();
-      Map<String, dynamic> result;
-      try {
-        result = await call({
-          'operation': 'print',
-          ..._credentials,
-          'jobId': jobId,
-          'deviceId': device['dev_id'],
-          'printerModel': printerModel,
-          'path': path,
-          'name': name,
-          'amsMapping': amsMapping,
-          'bedLeveling': leveling,
-          'bedType': bedType,
-          'signing': signing,
-        });
-      } catch (_) {
-        // A lost FFI/isolate result is also ambiguous. Keep the durable journal.
-        throw StateError(
-          'No cloud result received. Check printer status before sending again.',
-        );
-      }
-      if (result['outcome'] == 'failed' || result['outcome'] == 'cancelled') {
-        await acknowledgePrint();
-        throw StateError('${result['reason'] ?? 'Cloud transfer failed.'}');
-      }
-      pendingPrint = {...pendingPrint!, ...result};
-      await mobile.invokeMethod<void>(
-        'cloudJobWrite',
-        jsonEncode(pendingPrint),
-      );
-      printMessage = result['outcome'] == 'submitted'
-          ? 'Cloud job ${result['taskId']} accepted. Check the printer response.'
-          : 'Print start was not conclusively confirmed. Check the printer or Bambu Handy before sending again.';
-      await poll();
-    } finally {
-      transferPoll?.cancel();
-      printing = false;
-      _jobId = null;
-    }
-  });
-  Future<void> cancelPrint() async {
-    _cancelPrint = true;
-    if (_jobId != null) {
-      await call({'operation': 'cancelPrint', 'jobId': _jobId});
-    }
-  }
-
-  Future<void> acknowledgePrint() async {
-    await mobile.invokeMethod<void>('cloudJobDelete');
-    pendingPrint = null;
-    notifyListeners();
-  }
 
   /// Accept both official web login shapes; never accept an arbitrary URL.
   static Map<String, dynamic> parseLogin(String message) {
@@ -530,7 +270,6 @@ class CloudController extends ChangeNotifier {
   Future<void> suspend() async {
     _foreground = false;
     _timer?.cancel();
-    if (printing) await cancelPrint();
     if (_session != null) {
       try {
         await call({'operation': 'disconnect'});
@@ -559,7 +298,6 @@ class CloudController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
-    if (printing) unawaited(cancelPrint().catchError((_) {}));
     if (_session != null) {
       unawaited(
         call({

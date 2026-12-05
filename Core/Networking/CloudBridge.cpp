@@ -1,56 +1,13 @@
 #include "obn/cloud_auth.hpp"
 #include "obn/cloud_session.hpp"
 #include "obn/http_client.hpp"
-#include "obn/mqtt_seq.hpp"
-#include "CloudPrint.hpp"
-#include <atomic>
 #include <nlohmann/json.hpp>
 #include <mutex>
 #include <memory>
-#include <set>
-#include <thread>
-#include <chrono>
 using json=nlohmann::json;
 namespace {
 std::mutex cloudControl,cloudStateLock;
 std::unique_ptr<obn::CloudSession> cloud;
-std::mutex cancelLock;
-std::set<std::string> cancelledJobs;
-std::string cloudUid;
-json securityReplies=json::object();
-bool cancelled(const std::string& id) {
-    std::lock_guard<std::mutex> l(cancelLock);return cancelledJobs.count(id)!=0;
-}
-void prepareDevice(const json& r) {
-    const auto id=r.at("deviceId").get<std::string>(), jobId=r.at("jobId").get<std::string>();
-    if(!cloud || !cloud->is_connected() || cloudUid!=r.at("uid").get<std::string>())
-        throw std::runtime_error("Reload the cloud printer list and wait for the connection.");
-    const auto seq=obn::next_mqtt_seq_id();
-    {std::lock_guard<std::mutex> l(cloudStateLock);securityReplies.erase(id);}
-    // OBN Agent::request_app_cert_install. Only public certificate + CRL go to
-    // the printer, never the private key. There is NO MQTT print command.
-    json payload={{"security",{{"sequence_id",seq},{"command","app_cert_install"},
-        {"app_cert",r.at("signing").at("certificate")},{"crl",r.at("signing").at("crl")},
-        {"c_type","studio"},{"c_capability",1}}}};
-    if(cloud->publish(id,payload.dump(),0))throw std::runtime_error("Could not set up the printer certificate through the cloud.");
-    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);
-    while(std::chrono::steady_clock::now()<deadline) {
-        if(cancelled(jobId))throw std::runtime_error("Cloud transfer cancelled.");
-        {
-            std::lock_guard<std::mutex> l(cloudStateLock);
-            if(securityReplies.contains(id)) {
-                const auto& reply=securityReplies[id];
-                auto sequence=reply.value("sequence_id",json());
-                if(sequence==seq || (sequence.is_number_integer() && sequence.dump()==seq)) {
-                    if(reply.value("result","")=="SUCCESS")return;
-                    throw std::runtime_error("The printer rejected the slicer certificate. Check certificates and firmware.");
-                }
-            }
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    throw std::runtime_error("The printer did not confirm the slicer certificate. No print was started.");
-}
 json state={{"connection","disconnected"},{"devices",json::object()}};
 std::string region(const json& r) {return r.value("region","GLOBAL")=="CN" ? "CN" : "GLOBAL";}
 json auth(const obn::cloud::AuthResult& a) {
@@ -60,27 +17,7 @@ json auth(const obn::cloud::AuthResult& a) {
 json execute(const json& r) {
     std::string op=r.at("operation");
     if(op=="poll") {std::lock_guard<std::mutex> l(cloudStateLock);return state;}
-    if(op=="cancelPrint") {
-        std::lock_guard<std::mutex> l(cancelLock);
-        cancelledJobs.insert(r.at("jobId").get<std::string>());return json::object();
-    }
-    if(op=="validateSigning") return tablet::cloud::validateCredentials(r.at("signing"));
     std::lock_guard<std::mutex> c(cloudControl);
-    if(op=="print") {
-        const auto jobId=r.at("jobId").get<std::string>();
-        auto progress=[](const std::string& stage,double value) {
-            std::lock_guard<std::mutex> l(cloudStateLock);
-            state["transfer"]={{"stage",stage},{"progress",value}};
-        };
-        progress("checking",0);
-        try {
-            auto result=tablet::cloud::print(r,progress,[&]{return cancelled(jobId);},[&]{prepareDevice(r);});
-            std::lock_guard<std::mutex> l(cloudStateLock);state["lastPrint"]=result;return result;
-        } catch(const std::exception& e) {
-            const bool stopped=cancelled(jobId);progress(stopped ? "cancelled" : "failed",0);
-            return {{"outcome",stopped?"cancelled":"failed"},{"reason",e.what()}};
-        }
-    }
     if(op=="ticket") return auth(obn::cloud::login_with_ticket(region(r),r.at("ticket")));
     if(op=="refresh") return auth(obn::cloud::refresh_token(region(r),r.at("accessToken"),r.at("refreshToken")));
     if(op=="profile") {
@@ -111,7 +48,7 @@ json execute(const json& r) {
         return json::object();
     }
     if(op=="connect") {
-        cloud.reset();cloud=std::make_unique<obn::CloudSession>();cloudUid=r.at("uid");
+        cloud.reset();cloud=std::make_unique<obn::CloudSession>();
         {std::lock_guard<std::mutex> l(cloudStateLock);state={{"connection","connecting"},{"devices",json::object()}};}
         cloud->configure(region(r),r.at("uid"),r.at("accessToken"),r.at("ca"));
         int rc=cloud->start([](int status,int reason,std::string) {
@@ -120,7 +57,6 @@ json execute(const json& r) {
             if(payload.size()>4*1024*1024)return;
             auto data=json::parse(payload,nullptr,false);if(!data.is_object())return;
             std::lock_guard<std::mutex> l(cloudStateLock);state["devices"][id].merge_patch(data);
-            if(data.contains("security") && data["security"].value("command","")=="app_cert_install")securityReplies[id]=data["security"];
         });
         if(rc)throw std::runtime_error("Could not start cloud MQTT.");
         cloud->add_subscribe(r.at("devices").get<std::vector<std::string>>());

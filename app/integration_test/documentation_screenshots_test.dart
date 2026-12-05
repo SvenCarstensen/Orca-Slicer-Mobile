@@ -18,11 +18,7 @@ void main() {
       // Show the real signed-out screen without reading or changing saved credentials.
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(CloudController.mobile, (call) async {
-            if ([
-              'secureRead',
-              'signingRead',
-              'cloudJobRead',
-            ].contains(call.method)) {
+            if (call.method == "secureRead") {
               return null;
             }
             throw MissingPluginException(

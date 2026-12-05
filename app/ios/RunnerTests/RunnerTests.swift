@@ -1,12 +1,39 @@
 import Flutter
 import MetalKit
 import XCTest
+import Security
 @testable import Orca_Slicer_Mobile
 
 /// Native viewport tests exercise real Metal buffers and platform-channel
 /// messages. Gesture phases are supplied directly, without synthetic OS input.
 @MainActor
 final class RunnerTests: XCTestCase {
+  func testLegacyCloudPrintKeychainCleanupPreservesAccountSession() throws {
+    let service = "org.community.plateStudio.test." + UUID().uuidString
+    func query(_ account: String) -> [String: Any] {
+      [kSecClass as String: kSecClassGenericPassword,
+       kSecAttrService as String: service, kSecAttrAccount as String: account]
+    }
+    defer {
+      for account in ["signing", "pending-job", "session"] {
+        SecItemDelete(query(account) as CFDictionary)
+      }
+    }
+    for account in ["signing", "pending-job", "session"] {
+      var item = query(account)
+      item[kSecValueData as String] = Data("disposable-test-data".utf8)
+      item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+      XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+    }
+    // Cleanup is idempotent and removes only the retired feature's entries.
+    MobileServices.removeLegacyCloudPrintData(service: service)
+    MobileServices.removeLegacyCloudPrintData(service: service)
+    for account in ["signing", "pending-job", "session"] {
+      XCTAssertEqual(SecItemCopyMatching(query(account) as CFDictionary, nil),
+                     account == "session" ? errSecSuccess : errSecItemNotFound)
+    }
+  }
+
   private func scene() -> [String: Any] {
     let vertices: [Float] = [-10,-10,10, 10,-10,10, 10,10,10,
                             -10,-10,10, 10,10,10, -10,10,10]

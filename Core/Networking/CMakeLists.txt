@@ -27,7 +27,7 @@ target_compile_definitions(TabletBambooNetworking PRIVATE OBN_VERSION_STRING="02
 target_link_libraries(TabletBambooNetworking PRIVATE obn_mosquitto_iface OpenSSL::SSL OpenSSL::Crypto)
 
 target_sources(TabletBambooNetworking PRIVATE
-  CloudBridge.cpp CloudPrint.cpp CloudCredentials.cpp HTTPApple.mm CameraBridge.cpp
+  CloudBridge.cpp HTTPApple.mm CameraBridge.cpp
   "${OBN}/src/cloud_auth.cpp" "${OBN}/src/cloud_session.cpp" "${OBN}/src/json_lite.cpp"
   "${ROOT}/Build/network-source/BambuSourceIOS.cpp" "${ROOT}/Build/network-source/SourceLogIOS.cpp"
   "${OBN}/stubs/tls_socket.cpp" "${OBN}/stubs/rtsp_client.cpp"

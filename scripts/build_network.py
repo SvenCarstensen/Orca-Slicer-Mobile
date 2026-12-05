@@ -4,7 +4,6 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
-from prepare_cloud_network import prepare as prepare_cloud
 ROOT = Path(__file__).resolve().parents[1]
 SSL_COMMIT = '938b2b47eb2a7c2d12fd0f23aa14b560249883ca' # OpenSSL 3.5.10
 
@@ -40,7 +39,6 @@ def main():
     # Configurable port keeps loopback tests unprivileged; production defaults to 990.
     code=code[:cut].replace('cfg.port     = p.use_ssl_for_ftp ? 990 : 21;', 'cfg.port     = bs_ftp_port;')
     (generated/'print_job_lan.cpp').write_text('extern thread_local int bs_ftp_port;\n'+code)
-    prepare_cloud()
     # Let iOS background/disposal interrupt a blocked MJPEG read without freeing
     # the tunnel while its reader owns it. Upstream remains untouched.
     camera=(ROOT/'Vendor/OpenBambooNetworking/stubs/BambuSource.cpp').read_text()

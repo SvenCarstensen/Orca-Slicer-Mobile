@@ -31,12 +31,16 @@ The current project name is **Orca Slicer Mobile** (renamed December 5, 2026), w
 | Primary function | Prepare 3D models, slice locally, preview toolpaths, and communicate with user-owned 3D printers |
 | Source | https://github.com/SvenCarstensen/Orca-Slicer-Mobile |
 
-## Cryptographic implementation evidence
+## Build 7 source change
+
+Bambu Cloud print upload/start, RSA slicer signing, certificate/CRL import and the signing-key storage APIs have been removed for 0.4.0 (7). The updated app deletes legacy cloud-print signing and pending-job Keychain entries while preserving account sessions. Standard TLS/OpenSSL remains necessary for LAN printer, camera and account connections, so this removal does not make the app operating-system-encryption-only. New uploaded builds must receive answers for their actual binary; France remains excluded.
+
+## Cryptographic implementation evidence for uploaded build 6
 
 - OpenSSL **3.5.10**, pinned source commit `938b2b47eb2a7c2d12fd0f23aa14b560249883ca`, is built and statically linked by `scripts/build_network.py` and `Core/Networking/CMakeLists.txt`. Both SSL and Crypto are linked; this is not operating-system-only encryption.
 - Open Bamboo Networking and the MQTT implementation use TLS for printer/service connections. Printer file transfer and supported camera protocols also use encrypted connections. HTTPS account/API requests additionally use Apple's networking stack in `Core/Networking/HTTPApple.mm`.
-- `Core/Networking/CloudCredentials.cpp` parses X.509 certificates and CRLs, computes SHA-256 certificate fingerprints, and includes RSA PKCS#1 signature operations. Imported RSA keys must be at least 2048 bits. No production Bambu Lab private key is shipped; cloud printing remains unavailable without an accepted application identity.
-- `app/ios/Runner/MobileServices.swift` stores account sessions and optional imported signing credentials in Apple's Keychain. Local model editing and slicing do not require a cloud connection.
+- The former `Core/Networking/CloudCredentials.cpp` in build 6 parsed X.509 certificates and CRLs and performed RSA signing with imported keys of at least 2048 bits. It has been deleted from build 7; no production Bambu Lab private key was shipped.
+- Build 6 stored account sessions and optional imported signing credentials in Apple's Keychain. Build 7 retains account sessions and removes the legacy signing entries. Local model editing and slicing do not require a cloud connection.
 - No custom cryptographic primitive is implemented in the app adapters. The application-specific printer authentication format uses standard RSA primitives. Actual negotiated TLS versions/cipher suites depend on the linked library, protocol configuration, and peer; the minimum RSA import size is not a claim about a maximum supported key length.
 
 ### Inventory completed for the declaration dossier
@@ -49,7 +53,7 @@ An offline probe was linked against the existing arm64 iPad Simulator OpenSSL li
 - Offered signature capabilities include ML-DSA-44/65/87, ECDSA, Ed25519/Ed448, RSA-PSS, RSA PKCS#1 and DSA schemes. Negotiation, certificates and security policy determine actual use. Algorithm parameter-set numbers and public-key encoding lengths must not be described as symmetric key strengths.
 - Compiled OBN TUTK camera code uses IOTC framing and a DTLS 1.2-compatible PSK handshake with custom wire conventions. It offers `ECDHE_PSK_WITH_AES_256_CBC_SHA384` and `ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256`, with X25519. The remote-camera UI workflow is not integrated; the dossier discloses this as compiled capability. Its SHA-256-derived PSK buffer length does not establish password entropy.
 - MD5 is used for legacy RTSP Digest authentication and file/stream checksums. SHA-256 fingerprints, TLS HMAC/PRF/HKDF and internal post-quantum hash functions are listed separately in the dossier. MD5 checksum use is not claimed to authenticate files.
-- App-imported RSA signing identities require at least 2048 bits. The OpenSSL `OPENSSL_RSA_MAX_MODULUS_BITS` constant is 16384; it is not an end-to-end tested upper bound for every application operation. Symmetric record-encryption keys in the inventoried protocols are at most 256 bits.
+- Historical build 6 imported RSA signing identities of at least 2048 bits; that import was removed in build 7. The OpenSSL `OPENSSL_RSA_MAX_MODULUS_BITS` constant is 16384; it is not an end-to-end tested upper bound for every application operation. Symmetric record-encryption keys in the inventoried protocols are at most 256 bits.
 
 If the French declaration is resumed later, the supplier must review and sign the completed declaration and attachments. Do not infer a legal exemption or a cryptographic certification from the app's non-security primary purpose.
 

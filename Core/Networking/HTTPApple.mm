@@ -1,26 +1,20 @@
 // Apple transport for Open Bamboo Networking. Verified system TLS, no redirects.
 #import <Foundation/Foundation.h>
-#include "CloudPrint.hpp"
+#include "obn/http_client.hpp"
 #include <sstream>
 #include <iomanip>
 #include <chrono>
 
 @interface TabletCloudDelegate : NSObject <NSURLSessionTaskDelegate>
-@property(nonatomic, copy) void (^progress)(double);
 @end
 @implementation TabletCloudDelegate
 - (void)URLSession:(NSURLSession*)session task:(NSURLSessionTask*)task
  willPerformHTTPRedirection:(NSHTTPURLResponse*)response newRequest:(NSURLRequest*)request
  completionHandler:(void (^)(NSURLRequest*))completionHandler { completionHandler(nil); }
-- (void)URLSession:(NSURLSession*)session task:(NSURLSessionTask*)task
- didSendBodyData:(int64_t)sent totalBytesSent:(int64_t)total totalBytesExpectedToSend:(int64_t)expected {
-    if (expected > 0 && self.progress) self.progress(std::min(1.0, double(total)/double(expected)));
-}
 @end
 
 namespace {
-obn::http::Response send(const obn::http::Request& req, const std::string& path = {},
-                         const std::function<void(double)>& progress = {}) {
+obn::http::Response send(const obn::http::Request& req) {
     @autoreleasepool {
         obn::http::Response result;
         NSURL* url=[NSURL URLWithString:[NSString stringWithUTF8String:req.url.c_str()]];
@@ -44,19 +38,16 @@ obn::http::Response send(const obn::http::Request& req, const std::string& path 
         cfg.URLCredentialStorage=nil;
         cfg.timeoutIntervalForResource=std::max(1,req.timeout_s);
         TabletCloudDelegate* delegate=[TabletCloudDelegate new];
-        if (progress) delegate.progress=^(double value) { progress(value); };
         NSURLSession* session=[NSURLSession sessionWithConfiguration:cfg delegate:delegate delegateQueue:nil];
         void (^completion)(NSData*, NSURLResponse*, NSError*)=^(NSData* data, NSURLResponse* res, NSError* err) {
             bytes=data;response=(NSHTTPURLResponse*)res;failure=err;dispatch_semaphore_signal(sem);
         };
-        NSURLSessionTask* task;
-        if (path.empty()) task=[session dataTaskWithRequest:r completionHandler:completion];
-        else task=[session uploadTaskWithRequest:r fromFile:[NSURL fileURLWithPath:[NSString stringWithUTF8String:path.c_str()]] completionHandler:completion];
+        NSURLSessionTask* task=[session dataTaskWithRequest:r completionHandler:completion];
         [task resume];
         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(req.timeout_s+2);
         bool interrupted=false;
         while(dispatch_semaphore_wait(sem,dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC))) {
-            if(tablet::cloud::isCancelled() || std::chrono::steady_clock::now()>deadline) {
+            if(std::chrono::steady_clock::now()>deadline) {
                 [task cancel]; interrupted=true;
                 // Wait for completion before releasing captured callbacks/credentials.
             }
@@ -88,16 +79,5 @@ Response get_json(const std::string& url,const std::map<std::string,std::string>
 }
 Response post_json(const std::string& url,const std::string& body,const std::map<std::string,std::string>& headers,const std::string& ca) {
     Request r;r.method=Method::POST;r.url=url;r.body=body;r.headers=headers;r.ca_file=ca;return perform(r);
-}
-}
-namespace tablet::cloud {
-obn::http::Response uploadFile(const std::string& url, const std::string& path,
-                               const std::function<void(double)>& progress) {
-    obn::http::Request r; r.method=obn::http::Method::PUT;r.url=url;r.timeout_s=600;
-    r.no_default_accept=true;r.no_default_content_type=true;
-    // S3 signature V2 covers an EMPTY content type. Do not send API tokens here.
-    r.headers["Content-Type"]="";r.headers["Expect"]="";
-    if (isCancelled()) { obn::http::Response result;result.error="Cancelled";return result; }
-    return send(r,path,progress);
 }
 }

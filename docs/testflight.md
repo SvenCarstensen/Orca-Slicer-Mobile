@@ -19,13 +19,17 @@ Fresh build-level export answers declare standard encryption outside Apple's ope
 
 For this beta, invite only testers outside France and confirm eligibility before adding them. The export-compliance answer records the distribution scope; it is not evidence that TestFlight applies a geographic installation block. Keep invitations controlled and do not publish an unrestricted signup link. No ANSSI declaration has been filed. Reassess the French requirements before expanding testing to France.
 
+## Build 7 update
+
+Build **0.4.0 (7)** removes Bambu Cloud upload/start and signing-key import. Account sign-in, status, history and LAN printing remain. Validation passes: 73 Flutter tests, static analysis, eight focused simulator integration tests (one interactive-login test intentionally skipped), and a native Keychain cleanup test. Simulator and device networking libraries rebuild without the cloud-print/signing objects. The replacement TestFlight archive is being prepared; the build 6 review status above does not describe build 7.
+
 ## Beta description
 
 Orca Slicer Mobile is a free, independent, unofficial iPad slicer project. It is not made by, affiliated with, or endorsed by OrcaSlicer or Bambu Lab.
 
 This first beta brings model preparation, local slicing, and 3D toolpath preview to the iPad without a desktop companion. It includes touch and Apple Pencil controls, move/rotate/scale handles, painting, modifier volumes, cut tools and connectors, multiple plates, and a two-handle layer preview. Optional LAN printer controls, camera streams, AMS tools, and Bambu account features are under active development.
 
-This is an early development snapshot, not complete desktop feature parity. Validation so far is automated and simulator-based; real iPad, Apple Pencil, printer, AMS, and firmware combinations need testing. Cloud printing is unavailable pending an official mobile identity or interface. Android is planned for later. Source code and known limitations are available on GitHub.
+This is an early development snapshot, not complete desktop feature parity. Validation so far is automated and simulator-based; real iPad, Apple Pencil, printer, AMS, and firmware combinations need testing. Bambu Cloud print upload and start have been removed; print transfer uses LAN. Android is planned for later. Source code and known limitations are available on GitHub.
 
 ## What to test
 
@@ -42,7 +46,7 @@ Feedback: mail@appcreation.de. Use TestFlight feedback or a GitHub issue for non
 
 ## Review notes
 
-No account or printer is required for the core app. Open Prepare, use Add primitive to add a cube (or import an STL), then Slice plate and open Preview. Rotate the bed and use the two layer handles. Project import/export uses the system file picker/share sheet. Device and cloud features are optional and require the reviewer's own compatible printer or Bambu account; no shared account is supplied. Cloud print is intentionally unavailable without an accepted mobile application identity. No desktop application or external executable download is required for local slicing.
+No account or printer is required for the core app. Open Prepare, use Add primitive to add a cube (or import an STL), then Slice plate and open Preview. Rotate the bed and use the two layer handles. Project import/export uses the system file picker/share sheet. Device and cloud features are optional and require the reviewer's own compatible printer or Bambu account; no shared account is supplied. Bambu Cloud printing is not included; printer upload and start use LAN. No desktop application or external executable download is required for local slicing.
 
 ## Release preparation
 
@@ -68,6 +72,6 @@ The app privacy manifest declares file metadata access for app-container and use
 
 The new app record, App Store provisioning profile, archive signature and bundle/version are verified. The release is iPad-only, arm64, iPadOS 18.0+, version 0.4.0 (6), and uses `lib/main.dart` without integration-test defines or disposable signing fixtures. Xcode reports `ARCHIVE SUCCEEDED` and `EXPORT SUCCEEDED` for the upload. Source commit: `da948974637b4e03f834b904e08837b4bb70fead`.
 
-The current migration passes 79 Flutter unit/widget tests, static analysis, all 1,209 native machine-profile slicing checks, 19 UIKit/Metal tests, seven Bambu archive/checksum checks and 130 standalone cloud protocol/crypto checks. Existing editing, project, device and camera regressions pass after adapting tilted-object test fixtures to Orca's support requirements. Real devices and printers remain untested. Historical 0.3.0 (5) review results do not transfer to the new app.
+The build 6 migration passed 79 Flutter unit/widget tests, static analysis, all 1,209 native machine-profile slicing checks, 19 UIKit/Metal tests, seven Bambu archive/checksum checks and 130 standalone cloud protocol/crypto checks. Existing editing, project, device and camera regressions pass after adapting tilted-object test fixtures to Orca's support requirements. Real devices and printers remain untested. Historical 0.3.0 (5) review results do not transfer to the new app.
 
 Build 0.4.0 (6) is assigned to **Internal validation** and **Early testers (outside France)**. Both groups contain zero testers. Internal automatic distribution and the external submission's automatic tester notification are disabled. The external group has no public link. No testers have been invited through this migration. After Apple approval, enable external testing and invite only eligible testers outside France.
