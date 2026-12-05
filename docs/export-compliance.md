@@ -1,18 +1,22 @@
 # Encryption documentation for TestFlight
 
-Historical 0.3.0 (5) status: December 4, 2026. **France is excluded from the first TestFlight beta at the maintainer's request.** Build 0.3.0 (5) has saved export-compliance answers and has been submitted to Beta App Review; its status is **Waiting for Review**. The earlier ANSSI preparation is retained locally but is not being pursued for this beta. No ANSSI declaration has been submitted and no authority-issued receipt or approval has been obtained.
+Current status: December 5, 2026. **France is excluded from the first TestFlight beta at the maintainer's request.** Orca Slicer Mobile **0.4.0 (6)** has saved export-compliance answers and has been submitted to Beta App Review; its verified status is **Waiting for Review**. The earlier ANSSI preparation is retained locally but is not being pursued for this beta. No ANSSI declaration has been submitted and no authority-issued receipt or approval has been obtained.
+
+## Current App Store Connect answers
+
+For `de.appcreation.orcamobile`, build 0.4.0 (6), the selected algorithm category is **standard cryptographic algorithms instead of or in addition to Apple's operating-system encryption**. Distribution in France is **No**. Apple accepted these answers, cleared Missing Compliance, and allowed the external beta review submission. No blanket encryption exemption was added to Info.plist.
+
+The **Early testers (outside France)** group contains zero testers and has no public link. Build-specific testing instructions state that the beta is unavailable to testers in France. Future invitations must be limited to testers outside France; do not treat an export-compliance answer as proof of a geographic installation block. This concerns the beta scope, not a released App Store territory configuration.
 
 ## Historical App Store Connect requirement
 
-The initial release includes standard cryptographic algorithms outside Apple's operating system. App Store Connect was answered accordingly. The France distribution answer was changed to **No** after the maintainer excluded France from the first test. Apple accepted these answers without requiring a French approval upload and changed build 5 from **Missing Compliance** to **Ready to Submit**. The build was then submitted for external beta review and is now **Waiting for Review**. No app binary or encryption implementation was changed, and the app is not described as using operating-system-only encryption.
-
-The tester group currently contains no testers and has no public link. Build-specific testing instructions state that the beta is unavailable to testers in France. Future invitations must be limited to testers outside France; do not treat an export-compliance answer as proof of a geographic installation block. This change concerns the beta scope, not a released App Store territory configuration.
+The former Bambu Studio for iPad release 0.3.0 (5) also included standard cryptographic algorithms outside Apple's operating system. The France distribution answer was changed to **No** after the maintainer excluded France from the first test. Apple accepted these answers without requiring a French approval upload, and build 5 was submitted for external beta review on December 4, 2026. That app record was removed on December 5; its answers and review state do not transfer to the new Orca app.
 
 When France was previously included, App Store Connect required a **French encryption declaration approval** file and disabled Save until it was attached. Apple describes the documentation requirement in its [encryption documentation reference](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/). The relevant French authority is [ANSSI](https://cyber.gouv.fr/reglementation/reglementation-identite-confiance-numerique/controles-reglementaires-cryptographie/controle-moyen-de-cryptologie/). Its [online declaration procedure](https://demarche.numerique.gouv.fr/commencer/declaration-relative-a-un-moyen-de-cryptologie) lists the company and product documents. A draft technical description is not an approval and must not be uploaded as one.
 
 ## Product and supplier facts for a filing
 
-The current project name is **Orca Slicer Mobile** (renamed December 5, 2026), with new app identifier `de.appcreation.orcamobile` and planned build 0.4.0 (6). The new record needs fresh export-compliance answers for its actual uploaded binary; the historical answers below do not transfer. The existing build 0.3.0 (5) and the historical, unsubmitted ANSSI draft identify **Bambu Studio for iPad**. Any resumed filing must use the exact name/version of the binary being declared and updated attachments.
+The current project name is **Orca Slicer Mobile** (renamed December 5, 2026), with new app identifier `de.appcreation.orcamobile` and uploaded build 0.4.0 (6). Fresh export-compliance answers for this binary were saved on December 5, 2026. The former build 0.3.0 (5) and the historical, unsubmitted ANSSI draft identify **Bambu Studio for iPad**. Any resumed filing must use the exact name/version of the binary being declared and updated attachments.
 
 | Field | Current information |
 | --- | --- |
@@ -20,7 +24,7 @@ The current project name is **Orca Slicer Mobile** (renamed December 5, 2026), w
 | Contact | mail@appcreation.de |
 | Website | https://www.appcreation.de |
 | Product | Orca Slicer Mobile, independent and unofficial; not a Bambu Lab product or endorsement |
-| Version | Planned 0.4.0, TestFlight build 6 |
+| Version | Uploaded 0.4.0, TestFlight build 6 |
 | App identifier | `de.appcreation.orcamobile` |
 | Platform | iPadOS 18.0 or later, arm64, iPad only |
 | Intended price | Free |
