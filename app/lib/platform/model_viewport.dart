@@ -47,6 +47,7 @@ class ModelViewport extends StatefulWidget {
   final bool showLabels;
   final double scale, rotation, bed;
   final double? depth;
+  final List<List<double>> bedShape;
   final String camera;
   final int revision, cameraReset;
   const ModelViewport({
@@ -74,6 +75,7 @@ class ModelViewport extends StatefulWidget {
     required this.rotation,
     required this.bed,
     this.depth,
+    this.bedShape = const [],
     this.camera = "iso",
     required this.revision,
     required this.cameraReset,
@@ -95,6 +97,7 @@ class _ModelViewportState extends State<ModelViewport> {
     'rotation': widget.rotation,
     'bed': widget.bed,
     'depth': widget.depth ?? widget.bed,
+    'bedShape': widget.bedShape,
     'revision': widget.revision,
     'movementEnabled': widget.movementEnabled && widget.onMove != null,
     'showLabels': widget.showLabels,

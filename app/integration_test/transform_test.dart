@@ -57,6 +57,12 @@ void main() {
       c.ground();
       expect(c.placementErrors, isEmpty);
       await c.slice();
+      expect(c.error, contains('empty first layer'));
+      // Tilted surfaces may have no printable first-layer extrusion in Orca.
+      c.setSetting('enable_support', '1');
+      c.setSetting('support_type', 'normal(auto)');
+      c.setSetting('support_style', 'default');
+      await c.slice();
       expect(c.error, isNull);
       expect(c.output, isNotNull);
       expect(await File(c.output!).length(), greaterThan(1000));
@@ -123,6 +129,10 @@ void main() {
         c.ground();
       }
       expect(c.placementErrors, isEmpty);
+      // Tilted surfaces may have no printable first-layer extrusion in Orca.
+      c.setSetting('enable_support', '1');
+      c.setSetting('support_type', 'normal(auto)');
+      c.setSetting('support_style', 'default');
       await c.slice();
       expect(c.error, isNull);
       expect(c.output, isNotNull);

@@ -231,10 +231,7 @@ void main() {
           },
         },
       };
-      expect(
-        cloud.printBlockReason(device, 'P1S'),
-        contains('active job'),
-      );
+      expect(cloud.printBlockReason(device, 'P1S'), contains('active job'));
       expect(CloudController.normalizedModel('Bambu Lab X1 Carbon'), 'X1C');
     },
   );

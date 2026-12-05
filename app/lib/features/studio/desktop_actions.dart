@@ -288,7 +288,10 @@ extension _DesktopActions on _StudioScreenState {
       final indices = c.plateSlices.keys.toList()..sort();
       await SharePlus.instance.share(
         ShareParams(
-          files: [for (final i in indices) XFile(c.plateSlices[i]!.package)],
+          files: [
+            for (final i in indices)
+              XFile(c.plateSlices[i]!.package ?? c.plateSlices[i]!.gcode),
+          ],
           sharePositionOrigin:
               box.localToGlobal(const Offset(20, 20)) & const Size(100, 50),
         ),
@@ -331,7 +334,7 @@ class _LayerProfilePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = studioGreen
+        ..color = orcaAccent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );

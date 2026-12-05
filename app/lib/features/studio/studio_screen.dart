@@ -217,15 +217,15 @@ class _StudioScreenState extends State<StudioScreen>
             const PopupMenuDivider(),
             const PopupMenuItem(
               value: 'about',
-              child: Text('About Open Bamboo Slicer'),
+              child: Text('About Orca Slicer Mobile'),
             ),
           ],
         ),
-        const Icon(Icons.layers_outlined, size: 22, color: studioGreen),
+        const Icon(Icons.layers_outlined, size: 22, color: orcaAccent),
         const SizedBox(width: 8),
         const Flexible(
           child: Text(
-            'Open Bamboo Slicer',
+            'Orca Slicer Mobile',
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
@@ -274,7 +274,7 @@ class _StudioScreenState extends State<StudioScreen>
                       height: 56,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       color: c.selectedTab == i
-                          ? studioGreen
+                          ? orcaAccent
                           : Colors.transparent,
                       child: Row(
                         children: [
@@ -555,6 +555,7 @@ class _StudioScreenState extends State<StudioScreen>
                 rotation: 0,
                 bed: c.printer.bed,
                 depth: c.printer.depth,
+                bedShape: c.printer.localBedShape,
                 revision: c.revision,
                 cameraReset: cameraReset,
                 camera: camera,
@@ -1117,7 +1118,7 @@ class _StudioScreenState extends State<StudioScreen>
     }
     final size = TextEditingController(text: '20'),
         height = TextEditingController(text: action == 'text' ? '2' : '20'),
-        text = TextEditingController(text: 'Open Bamboo Slicer');
+        text = TextEditingController(text: 'Orca Slicer Mobile');
     final cut = TextEditingController(
       text: object == null
           ? '10'
@@ -1430,7 +1431,7 @@ class _StudioScreenState extends State<StudioScreen>
     children: [
       Row(
         children: [
-          const Icon(Icons.folder_outlined, color: studioGreen),
+          const Icon(Icons.folder_outlined, color: orcaAccent),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -1557,7 +1558,7 @@ class _StudioScreenState extends State<StudioScreen>
       const SizedBox(height: 20),
       Card(
         child: ListTile(
-          leading: const Icon(Icons.straighten, color: studioGreen),
+          leading: const Icon(Icons.straighten, color: orcaAccent),
           title: const Text('Dimensional accuracy'),
           subtitle: const Text(
             'Add a 30 mm cube and slice it with the selected print profile.',
@@ -1623,9 +1624,9 @@ class _StudioScreenState extends State<StudioScreen>
   );
   void _about() => showAboutDialog(
     context: context,
-    applicationName: 'Open Bamboo Slicer',
-    applicationVersion: '0.3 · Community version',
+    applicationName: 'Orca Slicer Mobile',
+    applicationVersion: '0.4 · OrcaSlicer 2.5.3',
     applicationLegalese:
-        'Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nNot an official Bambu Lab product.',
+        'OrcaSlicer / Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nIndependent mobile project. Not an official OrcaSlicer or Bambu Lab product.',
   );
 }

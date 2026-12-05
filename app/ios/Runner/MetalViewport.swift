@@ -373,6 +373,8 @@ final class PlateRenderer: NSObject, MTKViewDelegate {
     let queue: MTLCommandQueue
     let pipeline: MTLRenderPipelineState
     let depth: MTLDepthStencilState
+    var bedShape = [SIMD2<Float>]()
+    var bedCount = 0
     var meshBuffer: MTLBuffer?, bedBuffer: MTLBuffer?, gridBuffer: MTLBuffer?
     var meshCount = 0, gridCount = 0
     var ranges: [[String:Any]] = []
@@ -441,7 +443,11 @@ final class PlateRenderer: NSObject, MTKViewDelegate {
         rotation = ((args["rotation"] as? NSNumber)?.floatValue ?? 0) * .pi / 180
         let newBed = (args["bed"] as? NSNumber)?.floatValue ?? bed
         let newDepth = (args["depth"] as? NSNumber)?.floatValue ?? newBed
-        if newBed != bed || newDepth != bedDepth { bed = newBed; bedDepth = newDepth; rebuildBed() }
+        let shape = (args["bedShape"] as? [[NSNumber]] ?? []).compactMap { p -> SIMD2<Float>? in
+            guard p.count == 2, p[0].floatValue.isFinite, p[1].floatValue.isFinite else { return nil }
+            return SIMD2(p[0].floatValue-newBed/2,newDepth/2-p[1].floatValue)
+        }
+        if newBed != bed || newDepth != bedDepth || shape != bedShape { bed = newBed; bedDepth = newDepth; bedShape = shape; rebuildBed() }
         ranges = args["objects"] as? [[String:Any]] ?? ranges
         selected = args["selected"] as? String
         if let ids = args["selectedIds"] as? [String] { selectedIds = Set(ids) }
@@ -499,16 +505,61 @@ final class PlateRenderer: NSObject, MTKViewDelegate {
     private func buffer(_ vertices: [MeshVertex]) -> MTLBuffer? {
         vertices.withUnsafeBytes { b in guard let p = b.baseAddress else { return nil }; return device.makeBuffer(bytes: p, length: b.count, options: .storageModeShared) }
     }
+    private var platePolygon: [SIMD2<Float>] {
+        bedShape.count >= 3 ? bedShape : [SIMD2(-bed/2,-bedDepth/2),SIMD2(bed/2,-bedDepth/2),SIMD2(bed/2,bedDepth/2),SIMD2(-bed/2,bedDepth/2)]
+    }
+    private func plateContains(_ p: SIMD2<Float>) -> Bool {
+        let polygon = platePolygon
+        var inside = false
+        for i in polygon.indices {
+            let a = polygon[i], b = polygon[(i+1)%polygon.count]
+            if (a.y > p.y) != (b.y > p.y), p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x { inside.toggle() }
+        }
+        return inside
+    }
     private func rebuildBed() {
-        let h = bed/2, d = bedDepth/2
-        let a = SIMD3<Float>(-h,-0.05,-d), b = SIMD3<Float>(h,-0.05,-d), c = SIMD3<Float>(h,-0.05,d), last = SIMD3<Float>(-h,-0.05,d)
-        bedBuffer = buffer([a,c,b,a,last,c].map { MeshVertex(position: SIMD4($0,1), normal: SIMD4(0,1,0,0)) })
-        var grid = [MeshVertex]()
-        func line(_ p: SIMD3<Float>, _ q: SIMD3<Float>) { for v in [p,q] { grid.append(MeshVertex(position: SIMD4(v,1), normal: SIMD4(0,1,0,0))) } }
-        for i in stride(from: -h, through: h, by: 10) { line(SIMD3(i,0.05,-d),SIMD3(i,0.05,d)) }
-        for i in stride(from: -d, through: d, by: 10) { line(SIMD3(-h,0.05,i),SIMD3(h,0.05,i)) }
-        line(SIMD3(h,0.05,-d),SIMD3(h,0.05,d)); line(SIMD3(-h,0.05,d),SIMD3(h,0.05,d))
-        gridCount = grid.count; gridBuffer = buffer(grid)
+        let polygon = platePolygon
+        // Scanline trapezoids handle both round and concave desktop bed polygons.
+        func crossings(_ y: Float, swapped: Bool = false) -> [(SIMD2<Float>,SIMD2<Float>)] {
+            var edges = [(SIMD2<Float>,SIMD2<Float>)]()
+            for i in polygon.indices {
+                let a = swapped ? SIMD2(polygon[i].y,polygon[i].x) : polygon[i]
+                let n = polygon[(i+1)%polygon.count]
+                let b = swapped ? SIMD2(n.y,n.x) : n
+                if (a.y > y) != (b.y > y) { edges.append((a,b)) }
+            }
+            return edges.sorted { xAt($0,y) < xAt($1,y) }
+        }
+        func xAt(_ edge: (SIMD2<Float>,SIMD2<Float>), _ y: Float) -> Float {
+            edge.0.x+(edge.1.x-edge.0.x)*(y-edge.0.y)/(edge.1.y-edge.0.y)
+        }
+        func vertex(_ x: Float, _ y: Float, _ h: Float) -> MeshVertex {
+            MeshVertex(position: SIMD4(x,h,y,1), normal: SIMD4(0,1,0,0))
+        }
+        var triangles = [MeshVertex](), grid = [MeshVertex]()
+        let levels = Array(Set(polygon.map { $0.y })).sorted()
+        for band in 0..<max(0,levels.count-1) {
+            let lo = levels[band], hi = levels[band+1], edges = crossings((lo+hi)/2)
+            for i in stride(from: 0, to: edges.count-1, by: 2) {
+                let a=vertex(xAt(edges[i],lo),lo,-0.05), b=vertex(xAt(edges[i+1],lo),lo,-0.05)
+                let c=vertex(xAt(edges[i+1],hi),hi,-0.05), d=vertex(xAt(edges[i],hi),hi,-0.05)
+                triangles += [a,c,b,a,d,c]
+            }
+        }
+        for swapped in [false,true] {
+            let extent = swapped ? bed/2 : bedDepth/2
+            for y in stride(from: -extent+0.001, through: extent, by: 10) {
+                let edges = crossings(y,swapped:swapped)
+                for i in stride(from: 0, to: max(0,edges.count-1), by: 2) {
+                    for x in [xAt(edges[i],y),xAt(edges[i+1],y)] { grid.append(swapped ? vertex(y,x,0.05) : vertex(x,y,0.05)) }
+                }
+            }
+        }
+        for i in polygon.indices {
+            for p in [polygon[i],polygon[(i+1)%polygon.count]] { grid.append(vertex(p.x,p.y,0.05)) }
+        }
+        bedCount=triangles.count; bedBuffer=buffer(triangles)
+        gridCount=grid.count; gridBuffer=buffer(grid)
     }
     private var modelMatrix: simd_float4x4 {
         let c = cos(rotation)*scale, s = sin(rotation)*scale
@@ -616,7 +667,7 @@ final class PlateRenderer: NSObject, MTKViewDelegate {
         guard let (origin, direction) = ray(point, size: size), abs(direction.y) > 0.0001 else { return false }
         let t = -origin.y / direction.y
         let p = origin + direction*t
-        return t > 0 && abs(p.x) <= bed/2 && abs(p.z) <= bedDepth/2
+        return t > 0 && plateContains(SIMD2(p.x,p.z))
     }
     private func modelMatrix(for id: String?) -> simd_float4x4 {
         var matrix = modelMatrix
@@ -703,7 +754,7 @@ final class PlateRenderer: NSObject, MTKViewDelegate {
             encoder.setVertexBuffer(b, offset: 0, index: 0); encoder.setVertexBytes(&u, length: MemoryLayout<SceneUniforms>.stride, index: 1)
             encoder.drawPrimitives(type: type, vertexStart: start, vertexCount: count)
         }
-        draw(bedBuffer,count:6,type:.triangle,model:matrix_identity_float4x4,color:SIMD4(0.35,0.36,0.38,1))
+        draw(bedBuffer,count:bedCount,type:.triangle,model:matrix_identity_float4x4,color:SIMD4(0.35,0.36,0.38,1))
         draw(gridBuffer,count:gridCount,type:.line,model:matrix_identity_float4x4,color:SIMD4(0.48,0.49,0.52,1))
         let model = modelMatrix
         let colors: [SIMD4<Float>] = [SIMD4(0.25,0.75,0.42,1),SIMD4(0.25,0.55,0.95,1),SIMD4(0.95,0.55,0.2,1),SIMD4(0.8,0.3,0.7,1)]

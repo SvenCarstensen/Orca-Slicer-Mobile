@@ -1,7 +1,7 @@
 import Flutter
 import MetalKit
 import XCTest
-@testable import Bambu_Studio_for_iPad
+@testable import Orca_Slicer_Mobile
 
 /// Native viewport tests exercise real Metal buffers and platform-channel
 /// messages. Gesture phases are supplied directly, without synthetic OS input.
@@ -49,6 +49,33 @@ final class RunnerTests: XCTestCase {
       "selectedConnector":0,"connectors":["connectorType":kind,"connectorPositions":[[-8.0,2.0],[9.0,-3.0]],
         "dovetailX":2.0,"dovetailY":-3.0,"dovetailDirection":0.0]])
     return try XCTUnwrap(renderer.cutPlaneLayout(size:CGSize(width:1000,height:1000))?.connectors)
+  }
+  func testOrcaBedPolygonsClipRenderingAndHitTesting() throws {
+    let (viewport, renderer) = try viewport(ViewportMessenger())
+    _ = viewport
+    func area() throws -> Float {
+      let buffer = try XCTUnwrap(renderer.bedBuffer)
+      let vertices = buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: renderer.bedCount * 3)
+      var result: Float = 0
+      for i in stride(from: 0, to: renderer.bedCount, by: 3) {
+        let a = vertices[i*3], b = vertices[(i+1)*3], c = vertices[(i+2)*3]
+        result += abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))/2
+      }
+      return result
+    }
+    renderer.update(["bed":200,"depth":200,"bedShape":[[100,0],[200,100],[100,200],[0,100]]], replaceMesh:false)
+    XCTAssertEqual(try area(),20000,accuracy:0.1)
+    let size = CGSize(width:1000,height:1000)
+    XCTAssertTrue(renderer.isOnBed(CGPoint(x:500,y:500),size:size))
+    XCTAssertFalse(renderer.isOnBed(CGPoint(x:50,y:50),size:size))
+    let grid = try XCTUnwrap(renderer.gridBuffer).contents().bindMemory(to:SIMD4<Float>.self,capacity:renderer.gridCount * 3)
+    for i in 0..<renderer.gridCount {
+      XCTAssertLessThanOrEqual(abs(grid[i*3].x)+abs(grid[i*3].z),100.01)
+    }
+    renderer.update(["bed":100,"depth":100,"bedShape":[[0,0],[100,0],[100,100],[60,100],[60,40],[40,40],[40,100],[0,100]]],replaceMesh:false)
+    XCTAssertEqual(try area(),8800,accuracy:0.1)
+    XCTAssertFalse(renderer.isOnBed(CGPoint(x:500,y:500),size:size))
+    XCTAssertTrue(renderer.isOnBed(CGPoint(x:350,y:500),size:size))
   }
   func testPinDragOnTiltedPlaneSelectsOnlyThatPinAndCommitsOnce() throws {
     let messenger=ViewportMessenger(),press=ViewportPress()

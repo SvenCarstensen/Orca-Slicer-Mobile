@@ -8,8 +8,8 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
-      'Bambu Studio / PrusaSlicer / Slic3r',
-    ], await rootBundle.loadString('assets/licenses/BambuStudio-AGPL-3.0.txt'));
+      'OrcaSlicer / Bambu Studio / PrusaSlicer / Slic3r',
+    ], await rootBundle.loadString('assets/licenses/OrcaSlicer-AGPL-3.0.txt'));
     yield LicenseEntryWithLineBreaks(
       ['Open Bamboo Networking — Alexey Cluster and contributors'],
       await rootBundle.loadString(
@@ -34,23 +34,23 @@ class PlateStudioApp extends StatelessWidget {
   const PlateStudioApp({super.key, this.controller});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Open Bamboo Slicer',
+    title: 'Orca Slicer Mobile',
     locale: const Locale('en'),
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff00ae42),
+        seedColor: const Color(0xff009688),
         brightness: Brightness.dark,
         surface: const Color(0xff2e2f34),
-        primary: const Color(0xff00ae42),
+        primary: const Color(0xff009688),
       ),
       scaffoldBackgroundColor: const Color(0xff45464c),
       fontFamily: 'Helvetica Neue',
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xff00ae42),
+          backgroundColor: const Color(0xff009688),
           minimumSize: const Size(44, 42),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         ),

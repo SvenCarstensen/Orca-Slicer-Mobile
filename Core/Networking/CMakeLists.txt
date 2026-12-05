@@ -22,7 +22,7 @@ add_library(TabletBambooNetworking STATIC
   "${OBN}/src/lan_tls.cpp" "${OBN}/src/config.cpp" "${OBN}/src/log.cpp"
   "${OBN}/src/os_compat.cpp" "${OBN}/src/net_compat.cpp")
 target_include_directories(TabletBambooNetworking PRIVATE
-  "${OBN}/include" "${CMAKE_CURRENT_BINARY_DIR}" "${ROOT}/Build/engine-source/src")
+  "${OBN}/include" "${CMAKE_CURRENT_BINARY_DIR}" "${ROOT}/Vendor/OrcaSlicer/deps_src")
 target_compile_definitions(TabletBambooNetworking PRIVATE OBN_VERSION_STRING="02.09.02.99" ABI_VERSION=0x020902)
 target_link_libraries(TabletBambooNetworking PRIVATE obn_mosquitto_iface OpenSSL::SSL OpenSSL::Crypto)
 

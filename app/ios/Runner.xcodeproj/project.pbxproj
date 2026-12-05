@@ -408,7 +408,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
+				INFOPLIST_KEY_CFBundleDisplayName = "Orca Slicer Mobile";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -420,6 +420,7 @@
 					"-Wl,-u,_bs_job_create,-u,_bs_job_destroy,-u,_bs_job_run,-u,_bs_job_progress,-u,_bs_job_cancel,-u,_bs_job_error,-u,_bs_job_result,-u,_bs_engine_version,-u,_bs_workspace,-u,_bs_network,-u,_bs_cloud",
 					"-lc++",
 					"-lz",
+					"-lexpat",
 					"-liconv",
 					"-framework",
 					ModelIO,
@@ -428,8 +429,8 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Open Bamboo Slicer";
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile;
+				PRODUCT_NAME = "Orca Slicer Mobile";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 2;
@@ -445,12 +446,12 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Orca Slicer Mobile.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Orca Slicer Mobile";
 			};
 			name = Debug;
 		};
@@ -462,10 +463,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Orca Slicer Mobile.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Orca Slicer Mobile";
 			};
 			name = Release;
 		};
@@ -477,10 +478,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Orca Slicer Mobile.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Orca Slicer Mobile";
 			};
 			name = Profile;
 		};
@@ -607,7 +608,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
+				INFOPLIST_KEY_CFBundleDisplayName = "Orca Slicer Mobile";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -619,6 +620,7 @@
 					"-Wl,-u,_bs_job_create,-u,_bs_job_destroy,-u,_bs_job_run,-u,_bs_job_progress,-u,_bs_job_cancel,-u,_bs_job_error,-u,_bs_job_result,-u,_bs_engine_version,-u,_bs_workspace,-u,_bs_network,-u,_bs_cloud",
 					"-lc++",
 					"-lz",
+					"-lexpat",
 					"-liconv",
 					"-framework",
 					ModelIO,
@@ -627,8 +629,8 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Open Bamboo Slicer";
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile;
+				PRODUCT_NAME = "Orca Slicer Mobile";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -650,7 +652,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "$(BAMBU_SIGNING_TEAM)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
+				INFOPLIST_KEY_CFBundleDisplayName = "Orca Slicer Mobile";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -662,6 +664,7 @@
 					"-Wl,-u,_bs_job_create,-u,_bs_job_destroy,-u,_bs_job_run,-u,_bs_job_progress,-u,_bs_job_cancel,-u,_bs_job_error,-u,_bs_job_result,-u,_bs_engine_version,-u,_bs_workspace,-u,_bs_network,-u,_bs_cloud",
 					"-lc++",
 					"-lz",
+					"-lexpat",
 					"-liconv",
 					"-framework",
 					ModelIO,
@@ -670,8 +673,8 @@
 					"-framework",
 					Accelerate,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Open Bamboo Slicer";
+				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.orcamobile;
+				PRODUCT_NAME = "Orca Slicer Mobile";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "$(BAMBU_PROVISIONING_PROFILE)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;

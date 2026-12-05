@@ -1,5 +1,6 @@
 #include "BambuBridge.h"
 #include "ModelEditing.hpp"
+#include "generated/BambuFilamentIds.hpp"
 #include "libslic3r/pchheader.hpp"
 #include "libslic3r/Model.hpp"
 #include "libslic3r/Print.hpp"
@@ -19,7 +20,6 @@
 
 using namespace Slic3r;
 extern std::mutex bs_engine_mutex;
-extern thread_local std::string bs_latest_error;
 extern void bs_init_printer_config(DynamicPrintConfig&);
 extern void bs_apply_layer_ranges(ModelObject&,const nlohmann::json&);
 extern void bs_apply_layer_profile(ModelObject&,const nlohmann::json&);
@@ -29,7 +29,7 @@ struct BSJob {
     Print print;
     std::string result, error;
 };
-const char* bs_engine_version() { return "Bambu Studio cf1945f · iPad port 0.3"; }
+const char* bs_engine_version() { return "OrcaSlicer 2.5.3 (40c05129) · Orca Slicer Mobile 0.4"; }
 BSJob* bs_job_create() { try { return new BSJob; } catch (...) { return nullptr; } }
 float bs_job_progress(const BSJob* j) { return j ? j->progress.load() : 0; }
 void bs_job_cancel(BSJob* j) { if (j) { j->cancelled = true; j->print.cancel(); } }
@@ -87,14 +87,13 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
         const double layer = options.value("layer_height", 0.2);
         const int walls = options.value("walls", 2);
         const int infill = options.value("infill", 15);
-        if (!std::isfinite(layer) || layer < 0.01 || layer > 1 || walls < 0 || walls > 100 || infill < 0 || infill > 100)
+        if (!std::isfinite(layer) || layer < 0.01 || layer > 10 || walls < 0 || walls > 100 || infill < 0 || infill > 100)
             throw std::runtime_error("Invalid print settings");
         config.set_deserialize_strict("layer_height", std::to_string(layer));
         // Preserve the nozzle-specific initial layer from the selected profile.
         config.set_deserialize_strict("wall_loops", std::to_string(walls));
         config.set_deserialize_strict("sparse_infill_density", std::to_string(infill) + "%");
         config.set_deserialize_strict("enable_support", options.value("supports", false) ? "1" : "0");
-        config.set_deserialize_strict("curr_bed_type", "Textured PEI Plate");
         config.set_deserialize_strict("post_process", "");
         config.set_deserialize_strict("enable_prime_tower", "0");
         config.set_deserialize_strict("filename_format", "plate.gcode");
@@ -105,6 +104,20 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
             }
         }
         config.normalize_fdm();
+        // Tablet scenes use a local 0..width/depth bed. Orca machine coordinates
+        // may instead be centered on a delta printer or have a negative offset.
+        if (options.contains("origin")) {
+            const auto origin = options["origin"].get<std::vector<double>>();
+            if (origin.size() != 2 || !std::isfinite(origin[0]) || !std::isfinite(origin[1]))
+                throw std::runtime_error("Invalid printer origin");
+            for (auto* object : model.objects) object->translate(Vec3d(origin[0],origin[1],0));
+        }
+        // Same vendor detection as the upstream Orca command-line slicer.
+        job->print.is_BBL_printer() = config.opt_string("printer_model").compare(0,9,"Bambu Lab") == 0;
+        if (job->print.is_BBL_printer()) {
+            if (auto* ids = config.option<ConfigOptionStrings>("filament_ids"))
+                for (auto& id : ids->values) id = bs_bambu_filament_id(id);
+        }
         job->print.set_plate_origin(Vec3d::Zero());
         job->print.set_status_callback([job](const PrintBase::SlicingStatus& status) {
             if (job->cancelled) throw CanceledException();
@@ -145,10 +158,8 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
             plate.filament_change_sequence = result.filament_change_sequence;
             plate.nozzle_change_sequence = result.nozzle_change_sequence;
             plate.optimal_assignment = result.optimal_assignment;
-            plate.pause_printing = result.pause_printing;
             plate.first_layer_time = std::to_string(result.initial_layer_time);
             plate.is_support_used = job->print.is_support_used();
-            plate.support_material_on_wipe_tower = job->print.support_material_on_wipe_tower();
             plate.config.apply(config);
             plate.parse_filament_info(&result);
             auto package = options["package_path"].get<std::string>();
@@ -160,8 +171,7 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
             int packageStage=0;
             params.proFn=[&](int stage,int,int,bool& cancel){packageStage=stage;cancel=job->cancelled;};
             try {
-                bs_latest_error.clear();
-                if (!store_bbs_3mf(params)) throw std::runtime_error("Could not create printer package (stage " + std::to_string(packageStage) + "): " + bs_latest_error);
+                if (!store_bbs_3mf(params)) throw std::runtime_error("Could not create printer package (stage " + std::to_string(packageStage) + ")");
                 if (job->cancelled) throw CanceledException();
                 if (std::rename(staging.c_str(),package.c_str()) != 0) throw std::runtime_error("Could not finish printer package");
             } catch (...) { std::remove(staging.c_str()); throw; }
@@ -173,6 +183,8 @@ int bs_job_run(BSJob* job, const float* triangles, size_t triangle_count,
         job->error = "Slicing cancelled";
         if (!temporary.empty()) std::remove(temporary.c_str());
         return 2;
+    } catch (const SlicingErrors& e) {
+        job->error = job->print.slicing_errors_message(e);
     } catch (const std::exception& e) {
         job->error = e.what();
     } catch (...) {

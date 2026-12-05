@@ -79,11 +79,14 @@ void main() {
         }
       }
       c.arrange();
+      // Tilted surfaces may have no printable first-layer extrusion in Orca.
+      c.setSetting('enable_support', '1');
       await c.slice();
       expect(c.error, isNull);
       expect(c.toolpath!.layers, isNotEmpty);
-      c.undo();
-      c.undo();
+      c.undo(); // Support setting.
+      c.undo(); // Arrangement.
+      c.undo(); // Cut and connectors.
       expect(c.objects.single.mesh, original.mesh);
     },
     timeout: const Timeout(Duration(minutes: 8)),
@@ -119,6 +122,8 @@ void main() {
         reason: 'Narrow edge follows translated and rotated guide',
       );
       c.arrange();
+      // Tilted surfaces may have no printable first-layer extrusion in Orca.
+      c.setSetting('enable_support', '1');
       await c.slice();
       expect(c.error, isNull);
       expect(c.toolpath!.layers, isNotEmpty);

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../domain/toolpath.dart';
 import 'studio_controller.dart';
@@ -150,6 +151,9 @@ class _ToolpathViewState extends State<ToolpathView> {
                         spatial,
                         yaw,
                         pitch,
+                        c.printer.localBedShape,
+                        c.printer.originX,
+                        c.printer.originY,
                       ),
                     ),
                   ),
@@ -220,7 +224,8 @@ class _ToolpathViewState extends State<ToolpathView> {
 class _Paths extends CustomPainter {
   final Toolpath path;
   final int firstLayer, layer;
-  final double width, depth;
+  final double width, depth, originX, originY;
+  final List<List<double>> bedShape;
   final bool travel, spatial;
   final double yaw, pitch;
   final String mode;
@@ -235,6 +240,9 @@ class _Paths extends CustomPainter {
     this.spatial,
     this.yaw,
     this.pitch,
+    this.bedShape,
+    this.originX,
+    this.originY,
   );
   static const colors = [
     Color(0xfff4a340),
@@ -269,22 +277,20 @@ class _Paths extends CustomPainter {
     }
 
     final bed = Path()
-      ..addPolygon([
-        project(0, 0),
-        project(width, 0),
-        project(width, depth),
-        project(0, depth),
-      ], true);
+      ..addPolygon(bedShape.map((p) => project(p[0], p[1])).toList(), true);
     canvas.drawPath(bed, Paint()..color = const Color(0xff35363b));
     final grid = Paint()
       ..color = const Color(0xff48494f)
       ..strokeWidth = .5;
+    canvas.save();
+    canvas.clipPath(bed);
     for (double x = 0; x <= width; x += 10) {
       canvas.drawLine(project(x, 0), project(x, depth), grid);
     }
     for (double y = 0; y <= depth; y += 10) {
       canvas.drawLine(project(0, y), project(width, y), grid);
     }
+    canvas.restore();
     // Both slider handles are inclusive, initially covering the entire model.
     for (var i = firstLayer; i <= layer; i++) {
       for (final v in path.layers[i].segments) {
@@ -302,8 +308,8 @@ class _Paths extends CustomPainter {
               ).toColor()
             : colors[v[7].toInt() % colors.length];
         canvas.drawLine(
-          project(v[0], v[1], v[2]),
-          project(v[3], v[4], v[5]),
+          project(v[0] - originX, v[1] - originY, v[2]),
+          project(v[3] - originX, v[4] - originY, v[5]),
           Paint()
             ..color = color
             ..strokeWidth = math.max(.65, v[6] * s)
@@ -324,5 +330,12 @@ class _Paths extends CustomPainter {
       old.travel != travel ||
       old.mode != mode ||
       old.width != width ||
-      old.depth != depth;
+      old.depth != depth ||
+      old.originX != originX ||
+      old.originY != originY ||
+      old.bedShape.length != bedShape.length ||
+      List.generate(
+        bedShape.length,
+        (i) => i,
+      ).any((i) => !listEquals(old.bedShape[i], bedShape[i]));
 }

@@ -1,53 +1,40 @@
 #!/usr/bin/env python3
-"""Prepare an isolated upstream copy; the pinned submodule stays unmodified."""
+"""Prepare the pinned OrcaSlicer engine without modifying the upstream checkout."""
 from pathlib import Path
 import re
 import shutil
+import subprocess
+
+def write_if_changed(path, content):
+    if not path.exists() or path.read_text() != content:
+        path.write_text(content)
+
 
 root = Path(__file__).resolve().parents[1]
-upstream = root / "Vendor/BambuStudio"
-destination = root / "Build/engine-source"
-destination.mkdir(parents=True, exist_ok=True)
-if not (destination / ".copied").exists():
-    for folder in ["src", "cmake"]:
-        shutil.copytree(upstream / folder, destination / folder, dirs_exist_ok=True)
-    shutil.copy(upstream / "version.inc", destination / "version.inc")
-    (destination / ".copied").touch()
+upstream = root / 'Vendor/OrcaSlicer'
+destination = root / 'Build/orca-engine-source'
+commit = subprocess.check_output(['git', '-C', str(upstream), 'rev-parse', 'HEAD'], text=True).strip()
+marker = destination / '.upstream-commit'
+if not marker.exists() or marker.read_text() != commit:
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True)
+    for folder in ['src', 'cmake', 'deps_src']:
+        shutil.copytree(upstream / folder, destination / folder)
+    marker.write_text(commit)
 
-# Keep the actual upstream source list; platform services are the only replacements.
-original = (upstream / "src/libslic3r/CMakeLists.txt").read_text()
-source_list = re.search(r"set\(lisbslic3r_sources\n(.*?)\n\)", original, re.S).group(1)
-paths = [p.strip() for p in source_list.splitlines() if p.strip() and not p.lstrip().startswith("#")]
-paths = [p for p in paths if p not in ["Log.cpp", "LogSink.cpp", "GCode/PostProcessor.cpp"]]
-# This FFF app does not expose resin printing; avoid its OpenVDB dependency.
-paths = [p for p in paths if not p.startswith("SLAPrint") and p not in ["SLA/Hollowing.cpp", "Format/SL1.cpp"]]
-paths += ["CutSurface.cpp", "IntersectionPoints.cpp", "MeshBoolean.cpp", "TryCatchSignal.cpp", "Triangulation.cpp", "MacUtils.mm", "Format/ModelIO.mm"]
-(destination / "sources.cmake").write_text("set(ENGINE_SOURCES\n" + "\n".join('  "${LIBDIR}/libslic3r/' + p + '"' for p in dict.fromkeys(paths)) + "\n)\n")
+original = (upstream / 'src/libslic3r/CMakeLists.txt').read_text()
+source_list = re.search(r'set\(lisbslic3r_sources\n(.*?)\n\)', original, re.S).group(1)
+paths = [p.strip() for p in source_list.splitlines() if p.strip() and not p.lstrip().startswith('#')]
+# FFF slicing uses shared resin geometry, but not OpenVDB hollowing or resin export.
+paths = [p for p in paths if not p.startswith('SLAPrint') and p not in ['SLA/Hollowing.cpp', 'Format/SL1.cpp']]
+paths += ['CutSurface.cpp', 'IntersectionPoints.cpp', 'MeshBoolean.cpp', 'MeshRepair.cpp', 'TryCatchSignal.cpp', 'Triangulation.cpp', 'MacUtils.mm', 'Format/ModelIO.mm']
+missing = [p for p in paths if not (upstream / 'src/libslic3r' / p).is_file()]
+if missing:
+    raise RuntimeError(f'Unexpected upstream source list: {missing}')
+write_if_changed(destination / 'sources.cmake', 'set(ENGINE_SOURCES\n' + '\n'.join('  "${LIBDIR}/libslic3r/' + p + '"' for p in dict.fromkeys(paths)) + '\n)\n')
 
-# Preserve line-number export, while excluding desktop child-process execution.
-post = (upstream / "src/libslic3r/GCode/PostProcessor.cpp").read_text()
-start = post.index("void gcode_add_line_number(")
-end = post.index("// Returns true if a post-processing script", start)
-(destination / "PostProcessorIOS.cpp").write_text('''#include "libslic3r/GCode/PostProcessor.hpp"
-#include "libslic3r/Utils.hpp"
-#include <boost/nowide/fstream.hpp>
-#include <fstream>
-#include <stdexcept>
-namespace Slic3r {
-''' + post[start:end] + '''
-bool run_post_process_scripts(std::string &, bool, const std::string &, std::string &, const DynamicPrintConfig &config) {
-    auto scripts = config.opt<ConfigOptionStrings>("post_process");
-    if (scripts && !scripts->values.empty())
-        throw std::runtime_error("External post-processing scripts are not supported on iPadOS.");
-    return false;
-}
-}
-''')
-print("Prepared pinned Bambu engine sources for iPadOS")
-
-# iPadOS exposes the current executable through dyld, not macOS libproc.
-utils = (upstream / "src/libslic3r/utils.cpp").read_text()
-utils = utils.replace('#include <libproc.h>', '#include <mach-o/dyld.h>')
+utils = (upstream / 'src/libslic3r/utils.cpp').read_text().replace('#include <libproc.h>', '#include <mach-o/dyld.h>')
 old = '''\tchar pathbuf[PROC_PIDPATHINFO_MAXSIZE] = { 0 };
 \tif (pid == 0) pid = ::getpid();
 \tint ret = proc_pidpath(pid, pathbuf, sizeof(pathbuf));
@@ -60,29 +47,51 @@ new = '''    if (pid != 0 && pid != ::getpid()) return {};
     if (_NSGetExecutablePath(pathbuf.data(), &size) != 0) return {};
     char* p = pathbuf.data();'''
 assert old in utils
-utils = utils.replace(old, new)
-(destination / "src/libslic3r/utils.cpp").write_text(utils)
+write_if_changed(destination / 'src/libslic3r/utils.cpp', utils.replace(old, new))
 
-# FFF ray casting shares drain-hole intersection geometry with the SLA code.
-# Retain those exact upstream methods without OpenVDB's resin hollowing engine.
-hollowing = (upstream / "src/libslic3r/SLA/Hollowing.cpp").read_text()
-drain = hollowing[hollowing.index("indexed_triangle_set DrainHole::to_mesh()"):hollowing.index("void hollow_mesh(")]
-(destination / "DrainHoles.cpp").write_text('''#include "libslic3r/SLA/Hollowing.hpp"
+hollowing = (upstream / 'src/libslic3r/SLA/Hollowing.cpp').read_text()
+drain = hollowing[hollowing.index('indexed_triangle_set DrainHole::to_mesh()'):hollowing.index('void hollow_mesh(')]
+write_if_changed(destination / 'DrainHoles.cpp', '''#include "libslic3r/SLA/Hollowing.hpp"
 #include "libslic3r/SLA/IndexedMesh.hpp"
 #include "libslic3r/SLA/SupportTreeMesher.hpp"
 #include "libslic3r/TriangleMeshSlicer.hpp"
 #include "libslic3r/ClipperUtils.hpp"
-#include "libslic3r/Log.hpp"
 namespace Slic3r { namespace sla {
 ''' + drain + '\n}}\n')
 
-# Accept desktop and pre-rename exports while using the current app name for new files.
-config = (upstream / "src/libslic3r/Config.cpp").read_text()
-old = 'if (strncmp(bambuslicer_gcode_header.c_str(), line_c, strlen(bambuslicer_gcode_header.c_str())) == 0) {'
-new = 'if (strncmp(bambuslicer_gcode_header.c_str(), line_c, strlen(bambuslicer_gcode_header.c_str())) == 0 || strncmp("; BambuStudio", line_c, sizeof("; BambuStudio") - 1) == 0 || strncmp("; generated by BambuStudio", line_c, sizeof("; generated by BambuStudio") - 1) == 0 || strncmp("; Bambu Studio for iPad", line_c, sizeof("; Bambu Studio for iPad") - 1) == 0) {'
+# Preserve desktop Orca/Bambu and previous mobile producer recognition.
+aliases = ['OrcaSlicer', 'BambuStudio', 'Bambu Studio for iPad', 'Open Bamboo Slicer']
+config = (upstream / 'src/libslic3r/Config.cpp').read_text()
+old = 'strncmp(orcaslicer_gcode_header.c_str(), line_c, strlen(orcaslicer_gcode_header.c_str())) == 0'
+extra = ''.join(f' || strncmp("; {name}", line_c, sizeof("; {name}") - 1) == 0 || strncmp("; generated by {name}", line_c, sizeof("; generated by {name}") - 1) == 0' for name in aliases)
 assert old in config
-(destination / "src/libslic3r/Config.cpp").write_text(config.replace(old, new))
-processor = (upstream / "src/libslic3r/GCode/GCodeProcessor.cpp").read_text()
-old = '{ EProducer::BambuStudio, SLIC3R_APP_NAME },'
+write_if_changed(destination / 'src/libslic3r/Config.cpp', config.replace(old, old + extra))
+processor = (upstream / 'src/libslic3r/GCode/GCodeProcessor.cpp').read_text()
+old = '{ EProducer::OrcaSlicer, SLIC3R_APP_NAME },'
 assert old in processor
-(destination / "src/libslic3r/GCode/GCodeProcessor.cpp").write_text(processor.replace(old, old + '\n    { EProducer::BambuStudio, "BambuStudio" },\n    { EProducer::BambuStudio, "Bambu Studio for iPad" },'))
+extra = ''.join(f'\n    {{ EProducer::OrcaSlicer, "{name}" }},' for name in ['OrcaSlicer', 'Bambu Studio for iPad', 'Open Bamboo Slicer'])
+write_if_changed(destination / 'src/libslic3r/GCode/GCodeProcessor.cpp', processor.replace(old, old + extra))
+# Retain the supplemental H3C/P3C profiles' existing start-code vocabulary.
+# Values use Orca's own resolved nozzle/extruder mapping; no IDs are guessed.
+gcode = (upstream / 'src/libslic3r/GCode.cpp').read_text()
+needle = '    this->placeholder_parser().set("initial_nozzle_id", first_nozzle_id_for_gcode_placeholder(group_result, (int) initial_extruder_id, extruder_id));'
+assert needle in gcode
+gcode = gcode.replace(needle, needle + '\n    this->placeholder_parser().set("initial_no_support_nozzle_id", first_nozzle_id_for_gcode_placeholder(group_result, (int) initial_non_support_extruder_id, (int) get_extruder_id(initial_non_support_extruder_id)));\n    this->placeholder_parser().set("initial_no_support_extruder_id", (int) get_extruder_id(initial_non_support_extruder_id));')
+write_if_changed(destination / 'src/libslic3r/GCode.cpp', gcode)
+# Port the supplemental profiles' real per-filament fin temperature definition.
+bambu_config = (root/'Vendor/BambuStudio/src/libslic3r/PrintConfig.cpp').read_text()
+a = bambu_config.index('    // BBS: per-filament safe hotend temperature')
+b = bambu_config.index('    def          = this->add("filament_ramming_travel_time"', a)
+print_config = (upstream/'src/libslic3r/PrintConfig.cpp').read_text()
+needle = '    def = this->add("temperature_vitrification", coInts);'
+assert needle in print_config
+write_if_changed(destination/'src/libslic3r/PrintConfig.cpp', print_config.replace(needle,bambu_config[a:b]+needle))
+header = (upstream/'src/libslic3r/PrintConfig.hpp').read_text()
+needle = '    ((ConfigOptionInts,                temperature_vitrification))'
+assert needle in header
+write_if_changed(destination/'src/libslic3r/PrintConfig.hpp', header.replace(needle,'    ((ConfigOptionInts,                fins_extrude_safe_temp))\n'+needle))
+preset = (upstream/'src/libslic3r/Preset.cpp').read_text()
+needle = '    "temperature_vitrification", "reduce_fan_stop_start_freq"'
+assert needle in preset
+write_if_changed(destination/'src/libslic3r/Preset.cpp', preset.replace(needle,'    "fins_extrude_safe_temp",\n'+needle))
+print(f'Prepared OrcaSlicer {commit} for iPadOS')

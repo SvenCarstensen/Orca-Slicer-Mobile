@@ -52,7 +52,7 @@ fixture = {
 (build/'dart-defines.json').write_text(json.dumps({'CLOUD_TEST_SIGNING': json.dumps(fixture)}))
 (build/'package.gcode.3mf').write_bytes(b'PK\x03\x04' + b'offline protocol fixture\0' * 128)
 args = ['clang++','-std=c++17','-O1','-Wno-deprecated-literal-operator','-DABI_VERSION=0x020902','-DOBN_VERSION_STRING="02.09.02.99"']
-for directory in ['Core/Networking','Vendor/OpenBambooNetworking/include','Build/network-source','Build/engine-source/src','/opt/homebrew/opt/openssl@3/include']:
+for directory in ['Core/Networking','Vendor/OpenBambooNetworking/include','Build/network-source','Vendor/OrcaSlicer/deps_src','/opt/homebrew/opt/openssl@3/include']:
     args += ['-I', str(ROOT/directory)]
 args += [str(ROOT/p) for p in ['Core/Networking/tests/cloud_print_test.cpp','Core/Networking/CloudPrint.cpp','Core/Networking/CloudCredentials.cpp','Vendor/OpenBambooNetworking/src/json_lite.cpp','Vendor/OpenBambooNetworking/tests/config_stub.cpp']]
 args += ['-L/opt/homebrew/opt/openssl@3/lib','-lcrypto','-o',str(build/'cloud-tests')]

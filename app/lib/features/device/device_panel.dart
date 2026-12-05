@@ -44,7 +44,7 @@ class _DevicePanelState extends State<DevicePanel> {
           children: [
             Row(
               children: [
-                const Icon(Icons.print_outlined, color: studioGreen),
+                const Icon(Icons.print_outlined, color: orcaAccent),
                 const SizedBox(width: 12),
                 const Text(
                   'Printer',
@@ -63,9 +63,16 @@ class _DevicePanelState extends State<DevicePanel> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Direct LAN connection · Open Bamboo Networking',
+              'Bambu Lab LAN connection · Open Bamboo Networking',
               style: TextStyle(color: Colors.white60),
             ),
+            if (!widget.studio.printer.isBambu)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'For this printer, export the sliced G-code and send it using your printer’s supported transfer method. Bambu connections below are available for Bambu Lab profiles.',
+                ),
+              ),
             CloudPanel(
               cloud: widget.studio.cloud,
               printerModel: widget.studio.printer.label,
@@ -110,12 +117,17 @@ class _DevicePanelState extends State<DevicePanel> {
                       ),
                       const SizedBox(height: 18),
                       DropdownButtonFormField<String>(
-                        initialValue: model ?? widget.studio.printer.label,
+                        initialValue:
+                            model ??
+                            (widget.studio.printer.isBambu
+                                ? widget.studio.printer.label
+                                : PrinterProfile.p1s.label),
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Printer model',
                         ),
                         items: PrinterProfile.values
+                            .where((p) => p.isBambu)
                             .map((p) => p.label)
                             .toSet()
                             .map(
@@ -166,7 +178,11 @@ class _DevicePanelState extends State<DevicePanel> {
                                   host: host.text,
                                   serial: serial.text,
                                   code: code.text,
-                                  printer: model ?? widget.studio.printer.label,
+                                  printer:
+                                      model ??
+                                      (widget.studio.printer.isBambu
+                                          ? widget.studio.printer.label
+                                          : PrinterProfile.p1s.label),
                                 );
                                 code.clear();
                               },

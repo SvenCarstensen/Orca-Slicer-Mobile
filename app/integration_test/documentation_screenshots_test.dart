@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:plate_studio/domain/print_settings.dart';
+import 'package:plate_studio/features/studio/printer_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:plate_studio/features/device/cloud_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +59,28 @@ void main() {
       c.setTab(2);
       await tester.pumpAndSettle();
       await capture('device');
+      c.setTab(0);
+      c.newProject();
+      final delta = PrinterProfile.values.firstWhere(
+        (p) =>
+            p.presetName.toLowerCase().contains('flsun super racer') &&
+            p.nozzle == .4,
+      );
+      await c.changePrinter(delta);
+      expect(c.error, isNull);
+      await c.geometryAction('cube', size: 35, height: 30);
+      await tester.pumpAndSettle();
+      await capture('delta-bed');
+      final selection = showPrinterPicker(
+        tester.element(find.byType(Scaffold).first),
+        delta,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Prusa MK4');
+      await tester.pumpAndSettle();
+      await capture('printer-catalog');
+      await tester.tap(find.byTooltip('Close').last);
+      await selection;
       expect(tester.takeException(), isNull);
     },
     timeout: const Timeout(Duration(minutes: 8)),

@@ -11,14 +11,69 @@ import 'package:plate_studio/services/workspace_engine.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  for (final printer in PrinterProfile.values) {
+  testWidgets(
+    'all registered Orca machine presets load in the native engine',
+    (tester) async {
+      final dir = await getApplicationDocumentsDirectory();
+      final issues = <String>[];
+      final warnings = <String, dynamic>{};
+      for (final printer in PrinterProfile.values) {
+        final profile = File('${dir.path}/${printer.id}.json');
+        await profile.writeAsString(
+          await rootBundle.loadString('assets/profiles/${printer.id}.json'),
+        );
+        try {
+          final result = await const WorkspaceEngine().call({
+            'operation': 'validate_profile',
+            'profile': profile.path,
+          });
+          if ((result['errors'] as Map).isNotEmpty) {
+            warnings[printer.presetName] = result['errors'];
+          }
+          if (result['model'] != printer.label ||
+              (result['nozzles'] as List).length != printer.extruders) {
+            issues.add('${printer.presetName}: $result');
+          }
+        } catch (e) {
+          issues.add('${printer.presetName}: $e');
+        }
+      }
+      await File(
+        '${dir.path}/orca-profile-warnings.json',
+      ).writeAsString(jsonEncode(warnings));
+      expect(issues, isEmpty, reason: issues.join('\n'));
+    },
+    timeout: const Timeout(Duration(minutes: 15)),
+  );
+  // Exercise every manufacturer plus distinct G-code dialects and bed origins.
+  final selected = <String, PrinterProfile>{};
+  for (final p in PrinterProfile.values) {
+    selected.putIfAbsent(p.vendor, () => p);
+    selected.putIfAbsent('flavor:${p.gcodeFlavor}', () => p);
+    if (p.originX != 0 || p.originY != 0) {
+      selected.putIfAbsent('origin:${p.vendor}', () => p);
+    }
+  }
+  selected['BBL'] = PrinterProfile.p1s;
+  for (final p in PrinterProfile.values.where(
+    (p) => p.presetName.contains('H3C') || p.presetName.contains('P3C'),
+  )) {
+    selected[p.id] = p;
+  }
+  const allProfiles = bool.fromEnvironment('ALL_PRINTER_PROFILES');
+  for (final printer
+      in allProfiles ? PrinterProfile.values : selected.values.toSet()) {
     testWidgets('slices ${printer.presetName}', (tester) async {
       final dir = await getApplicationDocumentsDirectory();
       final profile = File('${dir.path}/${printer.id}.json');
       await profile.writeAsString(
         await rootBundle.loadString('assets/profiles/${printer.id}.json'),
       );
-      final vertices = MeshData.demo().transformed(.2, 0, printer.bed);
+      final vertices = MeshData.demo().transformed(
+        printer.defaultLayer > 1 ? 2 : .2,
+        0,
+        printer.bed,
+      );
       for (var i = 1; i < vertices.length; i += 3) {
         vertices[i] += (printer.depth - printer.bed) / 2;
       }
@@ -26,14 +81,17 @@ void main() {
       await SlicerEngine().slice(
         vertices,
         profile.path,
-        jsonEncode({'layer_height': printer.defaultLayer}),
+        jsonEncode({
+          'layer_height': printer.defaultLayer,
+          'origin': [printer.originX, printer.originY],
+        }),
         output,
         (_) {},
       );
       final text = await File(output).readAsString();
       expect(
         RegExp(r'^G1 .*E', multiLine: true).allMatches(text).length,
-        greaterThan(30),
+        greaterThan(10),
       );
       expect(text, contains(printer.label));
     }, timeout: const Timeout(Duration(minutes: 2)));

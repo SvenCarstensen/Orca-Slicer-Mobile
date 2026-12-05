@@ -1,7 +1,80 @@
 part 'generated_printers.dart';
 
 class PrinterProfile {
-  final String label, id, presetName;
+  final String label, id, presetName, vendor, gcodeFlavor;
+  final double originX, originY;
+  final List<List<double>> bedShape;
+  bool get isBambu => vendor == 'BBL';
+  List<List<double>> get localBedShape => bedShape.isEmpty
+      ? [
+          [0, 0],
+          [bed, 0],
+          [bed, depth],
+          [0, depth],
+        ]
+      : bedShape.map((p) => [p[0] - originX, p[1] - originY]).toList();
+
+  bool containsPoint(double x, double y) {
+    final points = localBedShape;
+    var inside = false;
+    for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
+      final a = points[j], b = points[i];
+      final dx = b[0] - a[0], dy = b[1] - a[1];
+      final length2 = dx * dx + dy * dy;
+      if (length2 > 0) {
+        final t = (((x - a[0]) * dx + (y - a[1]) * dy) / length2).clamp(0, 1);
+        final ex = x - a[0] - t * dx, ey = y - a[1] - t * dy;
+        if (ex * ex + ey * ey <= .0001) return true;
+      }
+      if ((a[1] > y) != (b[1] > y) &&
+          x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  bool containsRect(List<double> rect) {
+    if (!containsPoint(rect[0], rect[1]) ||
+        !containsPoint(rect[2], rect[1]) ||
+        !containsPoint(rect[2], rect[3]) ||
+        !containsPoint(rect[0], rect[3])) {
+      return false;
+    }
+    // A concave outline may enter a rectangle whose four corners are inside.
+    // Reject boundary segments crossing its interior, while allowing contact.
+    final points = localBedShape;
+    for (var i = 0; i < points.length; i++) {
+      final a = points[i], b = points[(i + 1) % points.length];
+      var lower = 0.0, upper = 1.0, intersects = true;
+      for (var axis = 0; axis < 2; axis++) {
+        final low = rect[axis] + .001, high = rect[axis + 2] - .001;
+        final delta = b[axis] - a[axis];
+        if (high <= low) {
+          intersects = false;
+          break;
+        }
+        if (delta.abs() < 1e-10) {
+          if (a[axis] <= low || a[axis] >= high) {
+            intersects = false;
+            break;
+          }
+        } else {
+          final t0 = (low - a[axis]) / delta, t1 = (high - a[axis]) / delta;
+          final enter = t0 < t1 ? t0 : t1, leave = t0 > t1 ? t0 : t1;
+          if (enter > lower) lower = enter;
+          if (leave < upper) upper = leave;
+          if (lower >= upper) {
+            intersects = false;
+            break;
+          }
+        }
+      }
+      if (intersects) return false;
+    }
+    return true;
+  }
+
   final double bed, height, depth, nozzle, defaultLayer;
   final int extruders;
   const PrinterProfile(
@@ -14,6 +87,11 @@ class PrinterProfile {
     this.extruders = 1,
     this.presetName = '',
     this.defaultLayer = .2,
+    this.vendor = 'BBL',
+    this.originX = 0,
+    this.originY = 0,
+    this.bedShape = const [],
+    this.gcodeFlavor = 'marlin',
   ]) : depth = depth ?? bed;
   static const p1s = PrinterProfile(
     'Bambu Lab P1S',

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../domain/print_settings.dart';
+import 'printer_picker.dart';
 import 'studio_controller.dart';
 
-const studioGreen = Color(0xff00ae42),
+const orcaAccent = Color(0xff009688),
     panelColor = Color(0xff2e2f34),
     lineColor = Color(0xff45464c);
 
@@ -117,27 +117,31 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 _heading('Printer', Icons.print_outlined),
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: DropdownButtonFormField<PrinterProfile>(
-                    key: ValueKey(c.printer.id),
-                    initialValue: c.printer,
-                    isExpanded: true,
-                    items: PrinterProfile.values
-                        .map(
-                          (p) => DropdownMenuItem(
-                            value: p,
-                            child: Text(
-                              p.presetName,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: c.busy
+                  child: OutlinedButton(
+                    onPressed: c.busy
                         ? null
-                        : (p) {
-                            if (p != null) c.changePrinter(p);
+                        : () async {
+                            final selected = await showPrinterPicker(
+                              context,
+                              c.printer,
+                            );
+                            if (selected != null) {
+                              await c.changePrinter(selected);
+                            }
                           },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.printer.presetName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        const Icon(Icons.unfold_more),
+                      ],
+                    ),
                   ),
                 ),
                 Padding(
@@ -219,7 +223,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                     padding: const EdgeInsets.all(12),
                     child: Text(
                       c.selection!.name,
-                      style: const TextStyle(color: studioGreen),
+                      style: const TextStyle(color: orcaAccent),
                     ),
                   ),
                 _preset(
@@ -253,7 +257,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                                 border: Border(
                                   bottom: BorderSide(
                                     color: t == category
-                                        ? studioGreen
+                                        ? orcaAccent
                                         : Colors.transparent,
                                     width: 3,
                                   ),
@@ -338,7 +342,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
       child: Row(
         children: [
           if (filament) ...[
-            const Icon(Icons.circle, color: studioGreen, size: 16),
+            const Icon(Icons.circle, color: orcaAccent, size: 16),
             const SizedBox(width: 8),
           ],
           Expanded(

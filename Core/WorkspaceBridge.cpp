@@ -53,30 +53,15 @@ void bs_apply_layer_profile(ModelObject& object,const json& input) {
     object.layer_height_profile.set(std::move(profile));
 }
 
-// Equivalent to the desktop nozzle inventory's preset defaults, including racks.
+// Use Orca's own normalization rather than the desktop Bambu nozzle inventory.
 void bs_init_printer_config(DynamicPrintConfig& config) {
-    config.set_num_filaments(config.option<ConfigOptionFloats>("filament_diameter")->values.size());
-    const size_t filamentCount=config.option<ConfigOptionFloats>("filament_diameter")->values.size();
-    for(const char* key:{"filament_map","filament_map_2","filament_volume_map","filament_nozzle_map"}) {
-        auto* map=config.option<ConfigOptionInts>(key,true);
-        map->values.resize(filamentCount,map->values.empty()?1:map->values.front());
-    }
-    auto diameters=config.option<ConfigOptionFloats>("nozzle_diameter")->values;
-    auto maximum=config.option<ConfigOptionInts>("extruder_max_nozzle_count")->values;
-    std::vector<int> counts, slots, types; std::vector<double> nozzleDiameters;
-    int slotId=0;
-    for(size_t e=0;e<diameters.size();++e) {
-        int count=e<maximum.size() ? std::max(1,maximum[e]) : 1;
-        counts.push_back(count);
-        for(int s=0;s<count;++s) {
-            slots.push_back(slotId++);nozzleDiameters.push_back(diameters[e]);
-            types.push_back(int(get_default_nozzle_volume_type(config,int(e),s)));
-        }
-    }
-    config.option<ConfigOptionInts>("extruder_nozzle_count",true)->values=counts;
-    config.option<ConfigOptionInts>("extruder_nozzle_slot",true)->values=slots;
-    config.option<ConfigOptionFloats>("extruder_nozzle_diameter",true)->values=nozzleDiameters;
-    config.option<ConfigOptionEnumsGeneric>("extruder_nozzle_volume_type",true)->values=types;
+    const auto* diameters = config.option<ConfigOptionFloats>("nozzle_diameter");
+    const auto* filaments = config.option<ConfigOptionFloats>("filament_diameter");
+    const auto extruderCount=diameters ? std::max<size_t>(1,diameters->values.size()) : 1;
+    const auto filamentCount=filaments ? std::max<size_t>(1,filaments->values.size()) : 1;
+    config.set_num_extruders(extruderCount);
+    config.set_num_filaments(filamentCount);
+    config.normalize_fdm_1();
 }
 
 static DynamicPrintConfig load_config(const std::string& path) {
@@ -106,11 +91,36 @@ static json schema(const json& request) {
             {"tooltip",def->tooltip},{"unit",def->sidetext},{"type",int(def->type)},
             {"mode",int(def->mode)},{"readonly",def->readonly || key == "post_process"},
             {"multiline",def->multiline},{"enumValues",def->enum_values},{"enumLabels",def->enum_labels},
-            {"min",def->min == ConfigOptionDef::min_default ? json(nullptr) : json(def->min)},
-            {"max",def->max == ConfigOptionDef::max_default ? json(nullptr) : json(def->max)},
+            {"min",def->min == -FLT_MAX ? json(nullptr) : json(def->min)},
+            {"max",def->max == FLT_MAX ? json(nullptr) : json(def->max)},
             {"value",config.option(key)->serialize()}});
     }
     return {{"fields",fields},{"values",config_values(config)},{"filamentKeys",Preset::filament_options()},{"processKeys",Preset::print_options()}};
+}
+
+// Delegate Orca compatibility expressions to the same parser as the desktop.
+static json compatible_presets(const json& r) {
+    auto config=load_config(r.at("profile"));
+    DynamicPrintConfig extra;
+    extra.set_key_value("printer_preset",new ConfigOptionString(r.at("printer").get<std::string>()));
+    extra.set_key_value("num_extruders",new ConfigOptionInt(int(config.option<ConfigOptionFloats>("nozzle_diameter")->values.size())));
+    json accepted=json::array();
+    for(const auto& preset:r.at("presets")) {
+        const auto name=r.at("printer").get<std::string>();
+        const auto excluded=preset.value("excluded",std::vector<std::string>{});
+        if(std::find(excluded.begin(),excluded.end(),name)!=excluded.end())continue;
+        const auto list=preset.value("compatible",std::vector<std::string>{});
+        bool match=list.empty() || std::find(list.begin(),list.end(),name)!=list.end();
+        if(match && list.empty()) {
+            auto condition=preset.value("condition",std::string{});
+            if(!condition.empty()) {
+                try {match=PlaceholderParser::evaluate_boolean_expression(condition,config,&extra);}
+                catch(const std::runtime_error&) {match=true;} // Match desktop policy for malformed expressions.
+            }
+        }
+        if(match)accepted.push_back(preset.at("id"));
+    }
+    return {{"ids",accepted}};
 }
 
 // Use the original typed configuration to capture exactly one user preset.
@@ -149,7 +159,7 @@ static json adaptive_layers(const json& r) {
     const double height=box.size().z();
     if(height<=0 || height>2000 || object.mesh().its.indices.size()>600000)throw std::runtime_error("Invalid model for adaptive layers.");
     object.translate(Vec3d(0,0,-box.min.z()));
-    auto params=PrintObject::slicing_parameters(config,object,float(height));
+    auto params=PrintObject::slicing_parameters(config,object,float(height),Vec3d::Ones());
     float quality=r.value("quality",.5f);
     if(!std::isfinite(quality)||quality<0||quality>1)throw std::runtime_error("Quality must be between 0 and 1.");
     auto profile=layer_height_profile_adaptive(params,object,quality);
@@ -259,7 +269,7 @@ static json write_project(const json& request) {
         for(size_t i=0;i<model.objects.size();++i)plate.objects_and_instances.emplace_back(int(i),0);
         StoreParams params;params.path=temporary.c_str();params.model=&model;params.config=&config;params.plate_data_list={&plate};
         params.strategy=SaveStrategy::Zip64|SaveStrategy::Silence;
-        if(!store_bbs_3mf(params)) throw std::runtime_error("Could not save Bambu 3MF project");
+        if(!store_bbs_3mf(params)) throw std::runtime_error("Could not save Orca 3MF project");
         if(request.contains("tablet")) {
             append_project_asset(temporary,"Metadata/ipad-studio.json",request["tablet"].dump());
             size_t i=0;
@@ -293,9 +303,7 @@ static json preview(const json& request) {
                     extrusion ? int(move.extrusion_role) : -1,int(move.extruder_id),move.feedrate});
                 previous=p;
             };
-            // Linear moves may retain the parser's preceding arc buffer.
-            if(move.is_arc_move_with_interpolation_points())
-                for(const auto& p:move.interpolation_points) append(p);
+            // Orca expands arcs into linear moves in GCodeProcessor.
             append(move.position);
         }
         previous=move.position;
@@ -332,21 +340,8 @@ static json orient_object(const json& r) {
         item.has_cooling_fan = true;
         item.cooling_direction = fan->value == FanDirection::fdRight ? Vec3d(1,0,0) : Vec3d(-1,0,0);
     }
-    // Match the desktop's default "minimize support area" preset, without its
-    // memcpy between types containing std::function members.
-    const orientation::OrientParamsArea area;
+    // Use the Orca desktop orientation defaults.
     orientation::OrientParams params;
-    params.TAR_A=area.TAR_A; params.TAR_B=area.TAR_B; params.RELATIVE_F=area.RELATIVE_F;
-    params.CONTOUR_F=area.CONTOUR_F; params.BOTTOM_F=area.BOTTOM_F; params.BOTTOM_HULL_F=area.BOTTOM_HULL_F;
-    params.TAR_C=area.TAR_C; params.TAR_D=area.TAR_D; params.TAR_E=area.TAR_E;
-    params.FIRST_LAY_H=area.FIRST_LAY_H; params.VECTOR_TOL=area.VECTOR_TOL; params.NEGL_FACE_SIZE=area.NEGL_FACE_SIZE;
-    params.ASCENT=area.ASCENT; params.PLAFOND_ADV=area.PLAFOND_ADV; params.CONTOUR_AMOUNT=area.CONTOUR_AMOUNT;
-    params.OV_H=area.OV_H; params.height_offset=area.height_offset; params.height_log=area.height_log;
-    params.height_log_k=area.height_log_k; params.LAF_MAX=area.LAF_MAX; params.LAF_MIN=area.LAF_MIN;
-    params.TAR_LAF=area.TAR_LAF; params.TAR_PROJ_AREA=area.TAR_PROJ_AREA;
-    params.BOTTOM_MIN=area.BOTTOM_MIN; params.BOTTOM_MAX=area.BOTTOM_MAX;
-    params.height_to_bottom_hull_ratio_MIN=area.height_to_bottom_hull_ratio_MIN;
-    params.BOTTOM_HULL_MAX=area.BOTTOM_HULL_MAX; params.APPERANCE_FACE_SUPP=area.APPERANCE_FACE_SUPP;
     params.min_volume=false; params.parallel=true;
     params.progressind=[](unsigned, std::string) {};
     params.stopcondition=[] { return false; };
@@ -438,9 +433,9 @@ static json geometry(const json& r) {
                     throw std::runtime_error("The dovetail does not fit entirely within the cut area. Reduce the width/height or change its position.");
                 Model source;auto* object=source.add_object("Dovetail","model.stl",local);object->add_instance();
                 Cut cut(object,0,Transform3d::Identity(),ModelObjectCutAttribute::KeepUpper|ModelObjectCutAttribute::KeepLower);
-                Groove groove;groove.width=width;groove.depth=height;groove.flaps_angle=angle*PI/180;groove.angle=0;
+                Cut::Groove groove;groove.width=width;groove.depth=height;groove.flaps_angle=angle*PI/180;groove.angle=0;
                 groove.width_tolerance=widthGap;groove.depth_tolerance=depthGap;
-                const auto& result=cut.perform_with_groove(groove,Transform3d::Identity());
+                const auto& result=cut.perform_with_groove(groove,Transform3d::Identity(),1,0,float(bounds.size().norm()*.5));
                 if(result.size()!=2)throw std::runtime_error("The dovetail does not produce two connected cut halves.");
                 // The native cut returns upper, lower. Keep the existing common placement order.
                 halves.push_back(result[1]->mesh());halves.push_back(result[0]->mesh());
@@ -481,7 +476,7 @@ static json geometry(const json& r) {
                     TriangleMesh socket(its_make_cylinder((diameter+clearance)/2,depth*2,2*PI/48));socket.translate(Vec3f(x,y,-depth));
                     for(auto& half:halves) {
                         const double before=std::abs(half.volume());std::vector<TriangleMesh> pieces;
-                        MeshBoolean::make_boolean(half,socket,pieces,"A_NOT_B");TriangleMesh joined;
+                        MeshBoolean::mcut::make_boolean(half,socket,pieces,"A_NOT_B");TriangleMesh joined;
                         for(auto& piece:pieces)joined.merge(piece);
                         if(joined.empty()||before-std::abs(joined.volume())<PI*std::pow((diameter+clearance)/2,2)*depth*.98)throw std::runtime_error("The connector does not extend far enough into both cut halves.");
                         half=std::move(joined);
@@ -503,7 +498,7 @@ static json geometry(const json& r) {
         } else if(action=="union"||action=="difference"||action=="intersection") {
             auto other=Model::read_from_file(r.at("other").get<std::string>());auto b=other.mesh();
             if(mesh.its.indices.size()+b.its.indices.size()>300000)throw std::runtime_error("Boolean operations are limited to 300,000 triangles.");
-            MeshBoolean::make_boolean(mesh,b,meshes,action=="union"?"UNION":action=="difference"?"A_NOT_B":"INTERSECTION");
+            MeshBoolean::mcut::make_boolean(mesh,b,meshes,action=="union"?"UNION":action=="difference"?"A_NOT_B":"INTERSECTION");
         } else throw std::runtime_error("Unknown geometry operation");
     }
     json result=json::array();size_t count=0;
@@ -526,6 +521,12 @@ const char* bs_workspace(const char* input) {
         auto request=json::parse(input); auto operation=request.at("operation");
         json value;
         if(operation=="schema") value=schema(request);
+        else if(operation=="compatible_presets") value=compatible_presets(request);
+        else if(operation=="validate_profile") {
+            auto config=load_config(request.at("profile"));
+            value={{"model",config.opt_string("printer_model")},{"nozzles",config.option<ConfigOptionFloats>("nozzle_diameter")->values},
+                   {"bed",config.option("printable_area")->serialize()},{"errors",config.validate()}};
+        }
         else if(operation=="capture_preset") value=capture_preset(request);
         else if(operation=="adaptive_layers") value=adaptive_layers(request);
         else if(operation=="import") value=import_model(request);

@@ -511,6 +511,7 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<void> _loadProfile() async {
+    await catalog?.loadForPrinter(printer.vendor);
     baseProfile =
         (jsonDecode(
               await rootBundle.loadString('assets/profiles/${printer.id}.json'),
@@ -528,6 +529,17 @@ class StudioController extends ChangeNotifier {
       fields = (data['fields'] as List).cast<Map<String, dynamic>>();
       processKeys = (data['processKeys'] as List? ?? []).cast<String>().toSet();
       values = Map<String, String>.from(data['values'] as Map);
+      if (catalog != null) {
+        final compatible = await _native.call({
+          'operation': 'compatible_presets',
+          'profile': path,
+          'printer': printer.presetName,
+          'presets': catalog!.compatibilityMetadata,
+        });
+        catalog!.acceptedIds = (compatible['ids'] as List)
+            .cast<String>()
+            .toSet();
+      }
     }
   }
 
@@ -1521,10 +1533,22 @@ class StudioController extends ChangeNotifier {
           .map((p) => p.split('x').map(double.parse).toList())
           .toList();
       if (points.isEmpty) continue;
-      area[0] = math.max(area[0], points.map((p) => p[0]).reduce(math.min));
-      area[1] = math.max(area[1], points.map((p) => p[1]).reduce(math.min));
-      area[2] = math.min(area[2], points.map((p) => p[0]).reduce(math.max));
-      area[3] = math.min(area[3], points.map((p) => p[1]).reduce(math.max));
+      area[0] = math.max(
+        area[0],
+        points.map((p) => p[0] - printer.originX).reduce(math.min),
+      );
+      area[1] = math.max(
+        area[1],
+        points.map((p) => p[1] - printer.originY).reduce(math.min),
+      );
+      area[2] = math.min(
+        area[2],
+        points.map((p) => p[0] - printer.originX).reduce(math.max),
+      );
+      area[3] = math.min(
+        area[3],
+        points.map((p) => p[1] - printer.originY).reduce(math.max),
+      );
     }
     return area;
   }
@@ -1532,15 +1556,17 @@ class StudioController extends ChangeNotifier {
   List<List<double>> get exclusionAreas {
     final result = <List<double>>[];
     for (final key in ['bed_exclude_area', 'wrapping_exclude_area']) {
-      final points = (baseProfile[key] as List? ?? [])
-          .map((p) => '$p'.split('x').map(double.parse).toList())
+      final raw = baseProfile[key];
+      final points = (raw is List ? raw : [?raw])
+          .expand((p) => '$p'.split(','))
+          .map((p) => p.split('x').map(double.parse).toList())
           .toList();
       if (points.isNotEmpty) {
         result.add([
-          points.map((p) => p[0]).reduce(math.min),
-          points.map((p) => p[1]).reduce(math.min),
-          points.map((p) => p[0]).reduce(math.max),
-          points.map((p) => p[1]).reduce(math.max),
+          points.map((p) => p[0] - printer.originX).reduce(math.min),
+          points.map((p) => p[1] - printer.originY).reduce(math.min),
+          points.map((p) => p[0] - printer.originX).reduce(math.max),
+          points.map((p) => p[1] - printer.originY).reduce(math.max),
         ]);
       }
     }
@@ -1570,6 +1596,7 @@ class StudioController extends ChangeNotifier {
       ) {
         for (double x = area[0] + 8; x + w <= area[2] - 8; x += 8) {
           final rect = [x, y, x + w, y + d];
+          if (!printer.containsRect(rect)) continue;
           if ([...excluded, ...occupied].any((e) => _overlap(rect, e, 8))) {
             continue;
           }
@@ -1716,7 +1743,8 @@ class StudioController extends ChangeNotifier {
     final items = printableObjects(plate).where((o) => o.volumeType == 'part');
     for (final o in items) {
       final b = o.bounds, area = usableArea;
-      if (b[0] < area[0] - .01 ||
+      if (!printer.containsRect([b[0], b[1], b[3], b[4]]) ||
+          b[0] < area[0] - .01 ||
           b[1] < area[1] - .01 ||
           b[2] < -.01 ||
           b[3] > area[2] + .01 ||
@@ -2159,7 +2187,8 @@ class StudioController extends ChangeNotifier {
           final path = '${dir.path}/plate-${index + 1}-${_id()}.gcode';
           final data = {
             'objects': parts,
-            'package_path': '$path.3mf',
+            if (printer.isBambu) 'package_path': '$path.3mf',
+            'origin': [printer.originX, printer.originY],
             'layer_height':
                 double.tryParse(setting('layer_height')) ??
                 printer.defaultLayer,
@@ -2185,13 +2214,13 @@ class StudioController extends ChangeNotifier {
           if (_cancel || _disposed) throw SlicingCancelled();
           plateSlices[index] = PlateSlice(
             path,
-            '$path.3mf',
+            printer.isBambu ? '$path.3mf' : null,
             target,
             preview.seconds,
           );
           if (index == activePlate) {
             output = path;
-            printPackage = '$path.3mf';
+            printPackage = printer.isBambu ? '$path.3mf' : null;
             toolpath = preview;
             previewFirstLayer = 0;
             previewLayer = math.max(0, preview.layers.length - 1);
@@ -2441,7 +2470,8 @@ class StudioController extends ChangeNotifier {
 }
 
 class PlateSlice {
-  final String gcode, package, preview;
+  final String gcode, preview;
+  final String? package;
   final double seconds;
   const PlateSlice(this.gcode, this.package, this.preview, this.seconds);
 }

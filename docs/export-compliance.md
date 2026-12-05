@@ -1,8 +1,8 @@
 # Encryption documentation for TestFlight
 
-Status: December 4, 2026. **France is excluded from the first TestFlight beta at the maintainer's request.** Build 0.3.0 (5) has saved export-compliance answers and has been submitted to Beta App Review; its status is **Waiting for Review**. The earlier ANSSI preparation is retained locally but is not being pursued for this beta. No ANSSI declaration has been submitted and no authority-issued receipt or approval has been obtained.
+Historical 0.3.0 (5) status: December 4, 2026. **France is excluded from the first TestFlight beta at the maintainer's request.** Build 0.3.0 (5) has saved export-compliance answers and has been submitted to Beta App Review; its status is **Waiting for Review**. The earlier ANSSI preparation is retained locally but is not being pursued for this beta. No ANSSI declaration has been submitted and no authority-issued receipt or approval has been obtained.
 
-## Current App Store Connect requirement
+## Historical App Store Connect requirement
 
 The initial release includes standard cryptographic algorithms outside Apple's operating system. App Store Connect was answered accordingly. The France distribution answer was changed to **No** after the maintainer excluded France from the first test. Apple accepted these answers without requiring a French approval upload and changed build 5 from **Missing Compliance** to **Ready to Submit**. The build was then submitted for external beta review and is now **Waiting for Review**. No app binary or encryption implementation was changed, and the app is not described as using operating-system-only encryption.
 
@@ -12,20 +12,20 @@ When France was previously included, App Store Connect required a **French encry
 
 ## Product and supplier facts for a filing
 
-The current project name is **Open Bamboo Slicer** (renamed December 5, 2026). The existing build 0.3.0 (5) and the historical, unsubmitted ANSSI draft identify **Bambu Studio for iPad**. Any resumed filing must use the exact name/version of the binary being declared and updated attachments.
+The current project name is **Orca Slicer Mobile** (renamed December 5, 2026), with new app identifier `de.appcreation.orcamobile` and planned build 0.4.0 (6). The new record needs fresh export-compliance answers for its actual uploaded binary; the historical answers below do not transfer. The existing build 0.3.0 (5) and the historical, unsubmitted ANSSI draft identify **Bambu Studio for iPad**. Any resumed filing must use the exact name/version of the binary being declared and updated attachments.
 
 | Field | Current information |
 | --- | --- |
 | Supplier / maintainer | AppCreation GmbH, Germany |
 | Contact | mail@appcreation.de |
 | Website | https://www.appcreation.de |
-| Product | Open Bamboo Slicer, independent and unofficial; not a Bambu Lab product or endorsement |
-| Version | 0.3.0, TestFlight build 5 |
-| App identifier | `de.appcreation.bambustudioipad` |
+| Product | Orca Slicer Mobile, independent and unofficial; not a Bambu Lab product or endorsement |
+| Version | Planned 0.4.0, TestFlight build 6 |
+| App identifier | `de.appcreation.orcamobile` |
 | Platform | iPadOS 18.0 or later, arm64, iPad only |
 | Intended price | Free |
 | Primary function | Prepare 3D models, slice locally, preview toolpaths, and communicate with user-owned 3D printers |
-| Source | https://github.com/SvenCarstensen/Open-Bamboo-Slicer |
+| Source | https://github.com/SvenCarstensen/Orca-Slicer-Mobile |
 
 ## Cryptographic implementation evidence
 

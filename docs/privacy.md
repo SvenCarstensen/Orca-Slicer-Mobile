@@ -2,7 +2,7 @@
 
 Updated December 5, 2026 to reflect the project rename. Data handling is unchanged from the first TestFlight build.
 
-Open Bamboo Slicer is an independent, unofficial project maintained by AppCreation GmbH. It is not a Bambu Lab product and is not endorsed by Bambu Lab. Privacy questions and deletion requests for feedback sent to the maintainer can be addressed to **mail@appcreation.de**.
+Orca Slicer Mobile is an independent, unofficial project maintained by AppCreation GmbH. It is not an official OrcaSlicer or Bambu Lab product and is not endorsed by either. Privacy questions and deletion requests for feedback sent to the maintainer can be addressed to **mail@appcreation.de**.
 
 ## Local work
 

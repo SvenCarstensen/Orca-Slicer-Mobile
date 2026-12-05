@@ -76,8 +76,8 @@ void main() {
       expect(c.activePlate, 0);
       final first = c.plateSlices[0]!, second = c.plateSlices[1]!;
       expect(first.package, isNot(second.package));
-      expect(await File(first.package).length(), greaterThan(1000));
-      expect(await File(second.package).length(), greaterThan(1000));
+      expect(await File(first.package!).length(), greaterThan(1000));
+      expect(await File(second.package!).length(), greaterThan(1000));
       c.selectPlate(1);
       for (var i = 0; i < 100 && c.toolpath == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));

@@ -1,8 +1,22 @@
-# Comparison with desktop Bambu Studio
+# Desktop workflow comparison and validation history
 
-As of December 4, 2026. The baseline is the bundled desktop source at `cf1945fdbcd4b12545b6c32d6d1bc220a032834e` (02.09.02.62), not an unchecked later release. The iPad app still **does not have complete desktop feature parity**.
+The current engine is **OrcaSlicer 2.5.3**. The comparison below is the historical Bambu-based baseline, as of December 4, 2026. The baseline is the bundled desktop source at `cf1945fdbcd4b12545b6c32d6d1bc220a032834e` (02.09.02.62), not an unchecked later release. The iPad app still **does not have complete desktop feature parity**.
 
 The comparison examined actual menus and implementations in `Vendor/BambuStudio/src/slic3r/GUI/GUI_Factories.cpp`, `Plater.cpp`, `Gizmos/`, `GLCanvas3D.cpp`, `Calibration*`, `AMS*`, `MultiMachine*`, `libslic3r/Model`, `Slicing`, `Preset`, and the iPad bridges in `Core/`. A settings field or printer preset alone is not evidence of a complete workflow or hardware approval.
+
+## Orca migration validation — December 5, 2026
+
+The active engine is the pinned OrcaSlicer 2.5.3 source. All 1,201 registered upstream printer/nozzle presets are included, plus eight H3C/P3C presets from the retained Bambu source. The catalog has 3,313 process and 7,952 filament presets, loaded by manufacturer. A searchable selector replaces the short Bambu-only list. Bed geometry and physical G-code origins follow each machine profile; non-Bambu machines export G-code, while Bambu profiles retain package creation and Open Bamboo Networking.
+
+- 79 Flutter unit/widget tests pass; static analysis passes.
+- Native catalog validation loads all 1,209 machine defaults and slices an actual model with each. This checks generation, not a physical print or every material/process combination.
+- Existing native geometry, automatic orientation, painting, modifier, cut, connector, transform, adaptive-height, multi-material, project, preview and device tests were rerun against Orca. Tilted models with an empty first layer correctly fail with the object's native explanation and pass after suitable supports are enabled. Variable-layer tests use normal supports because Orca disallows Organic supports with variable layers.
+- Seven generated Bambu packages (P1S, P2S, X1C, H2D, H3C, A1, A1 mini) pass archive integrity, metadata parsing and firmware G-code checksum checks. Orca filament IDs are translated using the pinned upstream Bambu mapping when generating Bambu G-code.
+- MQTT/TLS, FTPS, controls, AMS drying and MJPEG/RTSPS camera tests use local peers or telemetry fixtures. Keychain and test signing validation pass. The separate cloud protocol/crypto suite passes 130 checks. Official browser login is deliberately skipped in unattended tests.
+- All 19 native UIKit/Metal tests pass, including the new polygon mesh/grid/hit-test check for round and concave beds and the existing touch/Pencil handles.
+- Fresh simulator screenshots show the new name, Orca accent and toolbar assets, normal and round beds, cutting and the layer range preview.
+
+The source importer records all default-reference, plate-selection and extrusion-reset adjustments in `app/assets/profiles/sources.json`. Additional upstream `config.validate()` diagnostics are collected by the catalog test in `orca-profile-warnings.json` in the test app's Documents directory; calibrated manufacturer values are not silently clamped to generic schema ranges. Per-print Orca validation remains active. All testing here is automated or simulator based; hardware, real firmware, print fits and production cloud services remain unvalidated.
 
 ## Implemented desktop workflows
 
@@ -104,7 +118,7 @@ Validation: `flutter analyze` reported no issues; 75 unit/widget tests, the docu
 
 ```sh
 # From the project root after C++ changes:
-.tools/bin/cmake --build Build/iphonesimulator/engine --parallel 4
+.tools/bin/cmake --build Build/iphonesimulator/orca-engine --parallel 4
 python3 scripts/build_network.py --sdk iphonesimulator
 python3 scripts/package_engine.py --sdk iphonesimulator
 cd app
