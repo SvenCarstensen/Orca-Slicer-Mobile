@@ -7,21 +7,21 @@ This is an independent, unofficial project, not affiliated with or endorsed by O
 - App: **Orca Slicer Mobile**
 - Bundle ID: `de.appcreation.orcamobile`
 - App Store Connect app ID: `6843335778`
-- Uploaded Orca tester build: **0.4.0 (6)**
+- Uploaded Orca tester build: **0.4.0 (7)**
 - Platform: iPad only, iPadOS 18.0 or later, arm64; testing targets are Apple-silicon 11-inch and 13-inch iPads.
 - Price intention: free. Android is planned, not part of this build.
 
 The former Apple app record (`6842894550`, `de.appcreation.bambustudioipad`) was removed on December 5, 2026. Its Bambu-based 0.3.0 (5) upload and review state are historical. The new **Orca Slicer Mobile** record uses its own bundle identifier and the **Orca Slicer Mobile TestFlight 2026** App Store provisioning profile. This is a separate installation and does not inherit the previous app's data or review approval.
 
-The new app record, signing profile, English beta description, feedback address and review notes are saved and verified. Build **0.4.0 (6)** was archived, signed and uploaded successfully on December 5, 2026 at 14:32 CET. Apple processing completed and the build was submitted for external Beta App Review the same day. Its verified status is **Waiting for Review**. External testers cannot install it until Apple approves it and the maintainer enables testing and sends eligible invitations. The name, beta metadata and documentation are English.
+Build **0.4.0 (7)** was archived, signed and uploaded successfully on December 5, 2026 at 20:17 CET. It removes Bambu Cloud print upload/start and signing credentials. Apple processing is complete and the replacement build was submitted for external Beta App Review on December 5, 2026. Its verified status is **Waiting for Review**. The English beta description and review notes are saved and describe the removal. The superseded build **0.4.0 (6)** was removed from both tester groups and withdrawn from Beta App Review; it has no assigned groups or individual testers.
 
-Fresh build-level export answers declare standard encryption outside Apple's operating system and **No** distribution in France. Apple accepted these answers and cleared Missing Compliance. The English "What to test" instructions are saved, and review sign-in is marked not required because the local preparation, slicing and preview workflow needs no account.
+Standard encryption outside Apple's operating system remains in the binary for LAN, camera and account connections. Build 7 has saved, accepted export-compliance answers for standard encryption outside Apple’s operating system and **No** distribution in France. Review sign-in is marked not required because local preparation, slicing and preview need no account.
 
 For this beta, invite only testers outside France and confirm eligibility before adding them. The export-compliance answer records the distribution scope; it is not evidence that TestFlight applies a geographic installation block. Keep invitations controlled and do not publish an unrestricted signup link. No ANSSI declaration has been filed. Reassess the French requirements before expanding testing to France.
 
 ## Build 7 update
 
-Build **0.4.0 (7)** removes Bambu Cloud upload/start and signing-key import. Account sign-in, status, history and LAN printing remain. Validation passes: 73 Flutter tests, static analysis, eight focused simulator integration tests (one interactive-login test intentionally skipped), and a native Keychain cleanup test. Simulator and device networking libraries rebuild without the cloud-print/signing objects. The replacement TestFlight archive is being prepared; the build 6 review status above does not describe build 7.
+Build **0.4.0 (7)** removes Bambu Cloud upload/start and signing-key import. Account sign-in, status, history and LAN printing remain. Validation passes: 73 Flutter tests, static analysis, eight focused simulator integration tests (one interactive-login test intentionally skipped), and a native Keychain cleanup test. Simulator and device networking libraries rebuild without the cloud-print/signing objects. The replacement TestFlight archive is signed and uploaded. Build 6 has been withdrawn; its review does not apply to build 7.
 
 ## Beta description
 
@@ -59,7 +59,7 @@ From the repository root, after generating the Flutter release configuration:
 ```sh
 xcodebuild -workspace app/ios/Runner.xcworkspace -scheme Runner \
   -configuration Release -destination 'generic/platform=iOS' \
-  -archivePath Build/testflight/0.4.0-6/OrcaSlicerMobile.xcarchive archive \
+  -archivePath Build/testflight/0.4.0-7/OrcaSlicerMobile.xcarchive archive \
   BAMBU_SIGNING_TEAM=YOUR_TEAM_ID \
   BAMBU_PROVISIONING_PROFILE='Your App Store profile name'
 ```
@@ -70,8 +70,8 @@ The app privacy manifest declares file metadata access for app-container and use
 
 ## Verification
 
-The new app record, App Store provisioning profile, archive signature and bundle/version are verified. The release is iPad-only, arm64, iPadOS 18.0+, version 0.4.0 (6), and uses `lib/main.dart` without integration-test defines or disposable signing fixtures. Xcode reports `ARCHIVE SUCCEEDED` and `EXPORT SUCCEEDED` for the upload. Source commit: `da948974637b4e03f834b904e08837b4bb70fead`.
+The new app record, App Store provisioning profile, archive signature and bundle/version are verified. The release is iPad-only, arm64, iPadOS 18.0+, version 0.4.0 (7), and uses `lib/main.dart` without integration-test defines. Xcode reports `ARCHIVE SUCCEEDED` and `EXPORT SUCCEEDED` for the upload. Source commit: `10d807c0b8f9ed3621ca7662e63ac9f1b3fcf1de`. The device archive contains no former cloud-print certificate-install, PEM import or signing implementation.
 
 The build 6 migration passed 79 Flutter unit/widget tests, static analysis, all 1,209 native machine-profile slicing checks, 19 UIKit/Metal tests, seven Bambu archive/checksum checks and 130 standalone cloud protocol/crypto checks. Existing editing, project, device and camera regressions pass after adapting tilted-object test fixtures to Orca's support requirements. Real devices and printers remain untested. Historical 0.3.0 (5) review results do not transfer to the new app.
 
-Build 0.4.0 (6) is assigned to **Internal validation** and **Early testers (outside France)**. Both groups contain zero testers. Internal automatic distribution and the external submission's automatic tester notification are disabled. The external group has no public link. No testers have been invited through this migration. After Apple approval, enable external testing and invite only eligible testers outside France.
+Build 7 is assigned to **Internal validation** and **Early testers (outside France)**; both groups contain zero testers. Internal automatic distribution and automatic tester notification for this external submission are disabled. The external group has no public link. Build 6 remains unassigned and was withdrawn from review. No testers have been invited through this update. After Apple approves build 7, enable external testing and invite only eligible testers outside France.
