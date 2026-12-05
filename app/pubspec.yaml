@@ -1,5 +1,5 @@
 name: plate_studio
-description: "An offline iPad slicer using Flutter and the Bambu Studio engine."
+description: "Open Bamboo Slicer: an independent offline iPad slicer using Flutter and the Bambu Studio engine."
 publish_to: 'none'
 
 version: 0.3.0+5

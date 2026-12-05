@@ -46,23 +46,27 @@ void main() {
           isFalse,
         );
         expect(text, contains(printer.label));
+        expect(text, contains('; Open Bamboo Slicer '));
         gcode[printer.id] = text;
         if (printer == PrinterProfile.p1s) {
-          final desktop = File('${dir.path}/desktop-header.gcode');
-          await desktop.writeAsString(
-            text.replaceFirst('; Bambu Studio for iPad ', '; BambuStudio '),
-          );
-          final preview = '${dir.path}/desktop-preview.json';
-          await const WorkspaceEngine().call({
-            'operation': 'preview',
-            'path': desktop.path,
-            'output': preview,
-          });
-          expect(
-            (jsonDecode(await File(preview).readAsString())['layers'] as List)
-                .length,
-            greaterThan(10),
-          );
+          for (final producer in ['BambuStudio', 'Bambu Studio for iPad']) {
+            final legacy = File('${dir.path}/legacy-header.gcode');
+            await legacy.writeAsString(
+              text.replaceFirst('; Open Bamboo Slicer ', '; $producer '),
+            );
+            final preview = '${dir.path}/legacy-preview.json';
+            await const WorkspaceEngine().call({
+              'operation': 'preview',
+              'path': legacy.path,
+              'output': preview,
+            });
+            expect(
+              (jsonDecode(await File(preview).readAsString())['layers'] as List)
+                  .length,
+              greaterThan(10),
+              reason: '$producer exports must remain readable after renaming',
+            );
+          }
         }
       },
       timeout: const Timeout(Duration(minutes: 2)),

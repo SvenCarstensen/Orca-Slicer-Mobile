@@ -1,8 +1,8 @@
 # Privacy information
 
-Updated December 4, 2026 for the first TestFlight build.
+Updated December 5, 2026 to reflect the project rename. Data handling is unchanged from the first TestFlight build.
 
-Bambu Studio for iPad is an independent, unofficial project maintained by AppCreation GmbH. It is not a Bambu Lab product and is not endorsed by Bambu Lab. Privacy questions and deletion requests for feedback sent to the maintainer can be addressed to **mail@appcreation.de**.
+Open Bamboo Slicer is an independent, unofficial project maintained by AppCreation GmbH. It is not a Bambu Lab product and is not endorsed by Bambu Lab. Privacy questions and deletion requests for feedback sent to the maintainer can be addressed to **mail@appcreation.de**.
 
 ## Local work
 

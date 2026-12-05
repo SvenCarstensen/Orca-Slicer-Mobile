@@ -4,20 +4,24 @@ This is an independent, unofficial project, not a Bambu Lab product or endorseme
 
 ## Release identity
 
-- App: **Bambu Studio for iPad**
+- App: **Open Bamboo Slicer**
 - Bundle ID: `de.appcreation.bambustudioipad`
 - App Store Connect app ID: `6842894550`
 - Initial tester build: **0.3.0 (5)**
 - Platform: iPad only, iPadOS 18.0 or later, arm64; testing targets are Apple-silicon 11-inch and 13-inch iPads.
 - Price intention: free. Android is planned, not part of this build.
 
-The App Store Connect record and App Store distribution profile are configured. Builds 4 and 5 were uploaded successfully on December 4, 2026. **Use build 5**: it supersedes build 4 with the native slicer's disk-space API declaration. The external group **Early iPad Testers** and the internal group **Internal Validation** are configured, with no testers invited. English beta metadata and review contact details are saved. Apple processing is complete for build 5. Following the maintainer's revised scope, **France is excluded from this first beta**. Standard encryption outside Apple's OS remains correctly declared, and the France distribution question is saved as **No**. Build 5 is assigned to **Early iPad Testers** and was submitted to Beta App Review on December 4, 2026. Its current status is **Waiting for Review**. Automatic tester notification was left off, and no public invitation link exists. See [export compliance](export-compliance.md). Apple approval is still required before external installation.
+The project was renamed to **Open Bamboo Slicer** on December 5, 2026. Already-uploaded build 0.3.0 (5) contains the former **Bambu Studio for iPad** name in its binary; the renamed interface and executable apply to newly built versions. The existing bundle ID is retained so installations, app data, Keychain entries and the App Store Connect record continue to belong to the same app.
+
+App Store Connect metadata still requires the name change after signing in again; the December 5 check reached the Apple sign-in screen. No replacement TestFlight binary was uploaded as part of this rename.
+
+The App Store Connect record and App Store distribution profile are configured. Builds 4 and 5 were uploaded successfully on December 4, 2026. **Use build 5**: it supersedes build 4 with the native slicer's disk-space API declaration. The external group **Early iPad Testers** and the internal group **Internal Validation** are configured, with no testers invited. English beta metadata and review contact details are saved. Apple processing is complete for build 5. Following the maintainer's revised scope, **France is excluded from this first beta**. Standard encryption outside Apple's OS remains correctly declared, and the France distribution question is saved as **No**. Build 5 is assigned to **Early iPad Testers** and was submitted to Beta App Review on December 4, 2026. Its last verified status on December 4 was **Waiting for Review**. Automatic tester notification was left off, and no public invitation link exists. See [export compliance](export-compliance.md). Apple approval is still required before external installation.
 
 For this beta, invite only testers outside France and confirm eligibility before adding them. The export-compliance answer records the distribution scope; it is not evidence that TestFlight applies a geographic installation block. Keep invitations controlled and do not publish an unrestricted signup link. No ANSSI declaration has been filed. Reassess the French requirements before expanding testing to France.
 
 ## Beta description
 
-Bambu Studio for iPad is a free, independent, unofficial iPad slicer project. It is not made by, affiliated with, or endorsed by Bambu Lab.
+Open Bamboo Slicer is a free, independent, unofficial iPad slicer project. It is not made by, affiliated with, or endorsed by Bambu Lab.
 
 This first beta brings model preparation, local slicing, and 3D toolpath preview to the iPad without a desktop companion. It includes touch and Apple Pencil controls, move/rotate/scale handles, painting, modifier volumes, cut tools and connectors, multiple plates, and a two-handle layer preview. Optional LAN printer controls, camera streams, AMS tools, and Bambu account features are under active development.
 

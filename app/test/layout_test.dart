@@ -23,7 +23,7 @@ void main() {
       final controller = StudioController();
       await tester.runAsync(controller.initialize);
       await tester.pumpWidget(PlateStudioApp(controller: controller));
-      expect(find.text('Bambu Studio for iPad'), findsOneWidget);
+      expect(find.text('Open Bamboo Slicer'), findsOneWidget);
       await tester.tap(find.byTooltip('Example cube'));
       await tester.pumpAndSettle();
       expect(find.text('Calibration-cube.stl'), findsOneWidget);

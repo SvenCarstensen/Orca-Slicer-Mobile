@@ -217,7 +217,7 @@ class _StudioScreenState extends State<StudioScreen>
             const PopupMenuDivider(),
             const PopupMenuItem(
               value: 'about',
-              child: Text('About Bambu Studio for iPad'),
+              child: Text('About Open Bamboo Slicer'),
             ),
           ],
         ),
@@ -225,7 +225,7 @@ class _StudioScreenState extends State<StudioScreen>
         const SizedBox(width: 8),
         const Flexible(
           child: Text(
-            'Bambu Studio for iPad',
+            'Open Bamboo Slicer',
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
@@ -1117,7 +1117,7 @@ class _StudioScreenState extends State<StudioScreen>
     }
     final size = TextEditingController(text: '20'),
         height = TextEditingController(text: action == 'text' ? '2' : '20'),
-        text = TextEditingController(text: 'Bambu Studio');
+        text = TextEditingController(text: 'Open Bamboo Slicer');
     final cut = TextEditingController(
       text: object == null
           ? '10'
@@ -1623,7 +1623,7 @@ class _StudioScreenState extends State<StudioScreen>
   );
   void _about() => showAboutDialog(
     context: context,
-    applicationName: 'Bambu Studio for iPad',
+    applicationName: 'Open Bamboo Slicer',
     applicationVersion: '0.3 · Community version',
     applicationLegalese:
         'Bambu Studio / PrusaSlicer / Slic3r · AGPL-3.0\nNot an official Bambu Lab product.',

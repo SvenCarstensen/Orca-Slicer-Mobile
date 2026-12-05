@@ -18,8 +18,8 @@ runner.build_configurations.each do |config|
   config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '18.0'
   config.build_settings['TARGETED_DEVICE_FAMILY'] = '2'
   config.build_settings['ARCHS'] = ['arm64']
-  config.build_settings['PRODUCT_NAME'] = 'Bambu Studio for iPad'
-  config.build_settings['INFOPLIST_KEY_CFBundleDisplayName'] = 'Bambu Studio for iPad'
+  config.build_settings['PRODUCT_NAME'] = 'Open Bamboo Slicer'
+  config.build_settings['INFOPLIST_KEY_CFBundleDisplayName'] = 'Open Bamboo Slicer'
   config.build_settings['SWIFT_VERSION'] = '5.0'
   config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'de.appcreation.bambustudioipad'
   if config.name == 'Release'
@@ -37,7 +37,7 @@ runner.build_configurations.each do |config|
 end
 project.targets.find { |t| t.name == 'RunnerTests' }&.build_configurations&.each do |config|
   config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'de.appcreation.bambustudioipad.RunnerTests'
-  config.build_settings['TEST_HOST'] = '$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad'
+  config.build_settings['TEST_HOST'] = '$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer'
 end
 project.save
 puts 'Configured iPad target and Metal viewport'

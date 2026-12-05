@@ -68,7 +68,7 @@ void main() {
       );
       await tester.pumpWidget(PlateStudioApp(controller: c));
       await tester.pumpAndSettle();
-      expect(find.text('Bambu Studio for iPad'), findsOneWidget);
+      expect(find.text('Open Bamboo Slicer'), findsOneWidget);
       expect(find.text('Part A'), findsOneWidget);
       await binding.takeScreenshot('studio-prepare');
       await capture('prepare');

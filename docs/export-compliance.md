@@ -12,18 +12,20 @@ When France was previously included, App Store Connect required a **French encry
 
 ## Product and supplier facts for a filing
 
+The current project name is **Open Bamboo Slicer** (renamed December 5, 2026). The existing build 0.3.0 (5) and the historical, unsubmitted ANSSI draft identify **Bambu Studio for iPad**. Any resumed filing must use the exact name/version of the binary being declared and updated attachments.
+
 | Field | Current information |
 | --- | --- |
 | Supplier / maintainer | AppCreation GmbH, Germany |
 | Contact | mail@appcreation.de |
 | Website | https://www.appcreation.de |
-| Product | Bambu Studio for iPad, independent and unofficial; not a Bambu Lab product or endorsement |
+| Product | Open Bamboo Slicer, independent and unofficial; not a Bambu Lab product or endorsement |
 | Version | 0.3.0, TestFlight build 5 |
 | App identifier | `de.appcreation.bambustudioipad` |
 | Platform | iPadOS 18.0 or later, arm64, iPad only |
 | Intended price | Free |
 | Primary function | Prepare 3D models, slice locally, preview toolpaths, and communicate with user-owned 3D printers |
-| Source | https://github.com/SvenCarstensen/BambuStudio-for-iPad |
+| Source | https://github.com/SvenCarstensen/Open-Bamboo-Slicer |
 
 ## Cryptographic implementation evidence
 

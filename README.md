@@ -1,6 +1,8 @@
 > **Unofficial, independent community project. This is not a Bambu Lab project. It is not developed, officially supported, or endorsed by Bambu Lab.**
 
-# Bambu Studio for iPad
+# Open Bamboo Slicer
+
+Previously named **Bambu Studio for iPad**. The project was renamed on December 5, 2026; the new name also covers the planned Android version. The already-uploaded TestFlight build 0.3.0 (5) still contains the former name; the new name applies to subsequent builds.
 
 A standalone slicer for **11-inch and 13-inch Apple Silicon iPads running iPadOS 18 or later**, with a Flutter interface and the original Bambu Studio C++ slicing engine. Model processing and slicing run locally on the iPad; no running desktop application or slicing server is required.
 
@@ -8,9 +10,9 @@ The app will be **free**. An **Android version is planned**, but only the iPad p
 
 ## Early development snapshot — testers wanted
 
-**Version 0.3.0+5, December 4, 2026.** This is an initial public development snapshot, not a finished product or a complete replacement for desktop Bambu Studio. Validation so far uses automated tests and the iPad Simulator. Real iPads, Apple Pencil, and the different printer/firmware combinations need further testing.
+**Development snapshot updated December 5, 2026; latest uploaded build: 0.3.0 (5).** This is an initial public development snapshot, not a finished product or a complete replacement for desktop Bambu Studio. Validation so far uses automated tests and the iPad Simulator. Real iPads, Apple Pencil, and the different printer/firmware combinations need further testing.
 
-**Interested in trying it? Contact the maintainer for a TestFlight invitation.** Register your interest in a [GitHub issue](https://github.com/SvenCarstensen/BambuStudio-for-iPad/issues). **This first beta excludes testers in France.** The maintainer can invite eligible testers once a test build is approved. There is no public TestFlight link. The first signed tester build, **0.3.0 (5)**, was uploaded to App Store Connect on December 4, 2026, and has now been submitted to Beta App Review for the **Early iPad Testers** group. Its current status is **Waiting for Review**. Export-compliance answers have been saved for distribution outside France; Apple approval is still pending. See the [TestFlight release notes](docs/testflight.md) and [privacy information](docs/privacy.md).
+**Interested in trying it? Contact the maintainer for a TestFlight invitation.** Register your interest in a [GitHub issue](https://github.com/SvenCarstensen/Open-Bamboo-Slicer/issues). **This first beta excludes testers in France.** The maintainer can invite eligible testers once a test build is approved. There is no public TestFlight link. The first signed tester build, **0.3.0 (5)**, was uploaded to App Store Connect on December 4, 2026, and has now been submitted to Beta App Review for the **Early iPad Testers** group. Its last verified status on December 4 was **Waiting for Review**. Export-compliance answers have been saved for distribution outside France; Approval must be confirmed before external invitations. See the [TestFlight release notes](docs/testflight.md) and [privacy information](docs/privacy.md).
 
 Please include your iPad model, iPadOS version, printer model, and firmware. Feedback on interaction, import/export, slicing, LAN connectivity, AMS, and camera behavior is welcome. Report bugs with reproducible steps and, where useful, a non-confidential model file. Please do not post invitation email addresses or credentials in public issues.
 
@@ -86,8 +88,8 @@ Apple adaptations are generated in `Build/engine-source` and `Build/network-sour
 Prerequisites: macOS, configured Xcode with iOS Simulator, Flutter with Dart SDK **3.12.2 or newer**, Python 3, Git, Perl, and Ruby/Gem. The first native build needs several GB of storage and takes substantially longer than a Flutter-only build. CMake, Ninja, and native dependencies are pinned in the build scripts.
 
 ```sh
-git clone --recurse-submodules https://github.com/SvenCarstensen/BambuStudio-for-iPad.git
-cd BambuStudio-for-iPad
+git clone --recurse-submodules https://github.com/SvenCarstensen/Open-Bamboo-Slicer.git
+cd Open-Bamboo-Slicer
 python3 -m venv .tools
 .tools/bin/pip install cmake==4.5.1 ninja==1.13.2
 GEM_HOME="$PWD/.tools/gems" GEM_PATH="$PWD/.tools/gems" gem install xcodeproj --no-document
@@ -119,6 +121,8 @@ After changes to `Core/`, rebuild and package the native libraries. Run Flutter/
 
 ## Validation
 
+The December 5 **Open Bamboo Slicer** rename passed `flutter analyze`, **75 unit/widget tests**, and **six native slicing integration tests** on the 13-inch iPad Simulator. The slicing checks verify the new G-code producer name and preview compatibility with both desktop and pre-rename iPad exports. The documentation capture integration also passed and regenerated all five screenshots with the new app name. The bundle ID is unchanged. No renamed device archive or replacement TestFlight upload was produced in this update.
+
 The English UI/documentation update passed **`flutter analyze` with no issues, 75 unit/widget tests**, a normal simulator debug build and a **13-inch simulator integration run** covering the real Metal viewport, transforms, cut controls, native slicing, full/ranged previews, and the disconnected device screen. Native simulator libraries were rebuilt with English errors. Screenshots use the actual simulator compositor; account storage reads are suppressed only in the capture harness, preserving any existing credentials. The system status-bar date follows the simulator system language.
 
 The December 4 layer-range snapshot passed `flutter analyze`, **75 unit/widget tests**, and a simulator debug build. The five focused preview tests cover touch/stylus input, rotation/zoom, and the actual rendered layers at both handles, including a single layer. Manual checks in the 13-inch simulator selected layers 29–71 and then restored the full model (1–100).
@@ -140,4 +144,4 @@ Automated network checks use local test servers or simulated telemetry. They do 
 
 These additions use **AGPL-3.0**, like [Bambu Studio](https://github.com/bambulab/BambuStudio) and [Open Bamboo Networking](https://github.com/ClusterM/open-bamboo-networking); see [LICENSE](LICENSE). Dependencies retain their respective licenses. License texts are in `app/assets/licenses`, upstream sources, and the app license dialog. `app/assets/profiles/sources.json` records preset provenance.
 
-Bambu Lab and Bambu Studio are names belonging to their respective rights holders. This project name describes an independent port, not an official affiliation.
+Bambu Lab and Bambu Studio are names belonging to their respective rights holders. Open Bamboo Slicer is an independent project with no official Bambu Lab affiliation.

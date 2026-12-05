@@ -408,7 +408,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Bambu Studio for iPad";
+				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -429,7 +429,7 @@
 					Accelerate,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Bambu Studio for iPad";
+				PRODUCT_NAME = "Open Bamboo Slicer";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 2;
@@ -450,7 +450,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
 			};
 			name = Debug;
 		};
@@ -465,7 +465,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
 			};
 			name = Release;
 		};
@@ -480,7 +480,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bambu Studio for iPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bambu Studio for iPad";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Open Bamboo Slicer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Open Bamboo Slicer";
 			};
 			name = Profile;
 		};
@@ -607,7 +607,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Bambu Studio for iPad";
+				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -628,7 +628,7 @@
 					Accelerate,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Bambu Studio for iPad";
+				PRODUCT_NAME = "Open Bamboo Slicer";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -650,7 +650,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "$(BAMBU_SIGNING_TEAM)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Bambu Studio for iPad";
+				INFOPLIST_KEY_CFBundleDisplayName = "Open Bamboo Slicer";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -671,7 +671,7 @@
 					Accelerate,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = de.appcreation.bambustudioipad;
-				PRODUCT_NAME = "Bambu Studio for iPad";
+				PRODUCT_NAME = "Open Bamboo Slicer";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "$(BAMBU_PROVISIONING_PROFILE)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
